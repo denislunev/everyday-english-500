@@ -51,7 +51,7 @@ function validBackup(v){
 async function restore(f){if(!f)return;try{let t=await f.text(),v=JSON.parse(t);if(!validBackup(v)||t.length>3000000||/[<>&"']/.test(t.replace(/"/g,''))||!Number.isInteger(v.lesson)||!L[v.lesson]||!v.stats||!v.prefs||!v.tests||!v.pos||!v.fav||!v.best||!v.practice||!Object.values(v.tests).every(z=>Array.isArray(z.q)&&z.q.every(([i,m,j])=>D[i]?.[2][j]&&Number.isInteger(m)))||!Object.values(v.pos).every(n=>Number.isInteger(n)&&n>=0&&n<25))throw Error()
  if(confirm('Заменить текущий прогресс данными из копии?')){s=v;save();location.reload()}}catch{alert('Не удалось прочитать копию Everyday English 500.')}}
 let audio=new Audio(),stamp=0,pending,rec,cache=new Map(),playEl
-function quiet(){stamp++;clearTimeout(pending);audio.pause();audio.onended=null;audio.onerror=null;playEl?.classList.remove('playing');if(el('pause'))el('pause').hidden=true;if(rec){rec.onend=rec.onerror=rec.onresult=null;rec.abort();rec=null}document.querySelectorAll('.listening').forEach(b=>{b.classList.remove('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'})}
+function quiet(){el("heard")?.stopVoice?.();stamp++;clearTimeout(pending);audio.pause();audio.onended=null;audio.onerror=null;playEl?.classList.remove('playing');if(el('pause'))el('pause').hidden=true;if(rec){rec.onend=rec.onerror=rec.onresult=null;rec.abort();rec=null}document.querySelectorAll('.listening').forEach(b=>{b.classList.remove('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'})}
 async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  if(button?.classList.contains('playing')){quiet();return}
  quiet();let id=stamp;playEl=button;button?.classList.add('playing');if(el('pause'))el('pause').hidden=false
@@ -67,18 +67,87 @@ async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  }catch{system()}
 }
 function norm(t){return t.toLowerCase().replaceAll('’',"'").replace(/[^a-z' ]/g,'').replace(/\b(i'm|you're|we're|they're|he's|she's|it's|that's|there's|what's|where's|how's|when's|let's|don't|can't|won't|didn't|isn't|i'll|we'll|i'd|who's|it'll)\b/g,w=>({"don't":'do not',"can't":'cannot',"won't":'will not',"didn't":'did not',"isn't":'is not',"let's":'let us',"i'd":'i would'}[w]||w.replace("'m"," am").replace("'re"," are").replace("'s"," is").replace("'ll"," will"))).trim().replace(/ +/g,' ')}
-function hear(text,b,cb){
- if(rec){quiet();return}
- quiet();let R=window.SpeechRecognition||window.webkitSpeechRecognition,o=el('heard')
- let unavailable=()=>{o.textContent='Локальное распознавание недоступно. Микрофон выключен. Сравните свою речь с образцом.';if(cb)revealPhrase()}
- if(!R||!('processLocally' in R.prototype))return unavailable()
+let discardVoice=()=>{}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)quiet()})
+window.addEventListener('pagehide',()=>{quiet();discardVoice()})
+async function hear(text,b,cb,manual=false){
+ if(rec){if(rec.finish)rec.finish();else quiet();return}
+ quiet();discardVoice()
+ const id=stamp,R=window.SpeechRecognition||window.webkitSpeechRecognition,o=el('heard')
+ const active=()=>id===stamp&&o.isConnected&&b.isConnected
+ const show=t=>{o.textContent=t;o.scrollIntoView({block:'nearest'})}
+ function action(label,fn){
+  const a=document.createElement('button');a.type='button';a.className='btn soft';a.textContent=label;a.onclick=fn
+  a.style.margin='6px 5px 0 0';o.append(a)
+ }
+ const denied='Разрешите микрофон в настройках сайта и в разрешениях Chrome на телефоне. Затем нажмите «Сказать».'
+ function fallback(msg){
+  show(msg);action('Записать себя',()=>hear(text,b,cb,true))
+  if(cb)revealPhrase()
+ }
+ function mark(label){b.classList.add('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent=label}
+ async function record(){
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return show('Запись недоступна. Откройте сайт напрямую в Chrome.')
+  show('Разрешите микрофон. Запись останется на устройстве.')
+  let stream,m,timer,parts=[]
+  const release=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop())}
+  const job={abort(){if(m){m.onstop=m.onerror=null;if(m.state==='recording')m.stop()}release()}}
+  rec=job
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(!active()||rec!==job){release();return}
+   m=new MediaRecorder(stream)
+   m.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+   m.onerror=()=>{if(rec===job){quiet();show('Не удалось записать голос. Попробуйте ещё раз.')}}
+   m.onstop=()=>{
+    release();if(!active()||rec!==job)return
+    rec=null;quiet()
+    if(!parts.length)return show('Запись пустая. Попробуйте ещё раз.')
+    const url=URL.createObjectURL(new Blob(parts,{type:m.mimeType||parts[0].type}))
+    show('Самопроверка. Сравните запись с образцом.')
+    const player=new Audio(url)
+    action('Мой голос',()=>{quiet();player.currentTime=0;player.play().catch(()=>show('Не удалось воспроизвести запись.'))})
+    action('Образец',()=>say(text,null))
+    action('Удалить запись',()=>{discardVoice();o.replaceChildren()})
+    discardVoice=()=>{player.pause();URL.revokeObjectURL(url);discardVoice=()=>{}}
+    o.stopVoice=()=>player.pause()
+    if(cb)revealPhrase()
+   }
+   m.start()
+   job.finish=()=>{if(rec===job&&m.state==='recording'){m.stop();release()}}
+   timer=setTimeout(job.finish,10000)
+   mark('Стоп');show('Говорите. Идёт запись для самопроверки до 10 секунд. ')
+   action('Завершить запись',job.finish)
+  }catch(e){release();if(active()){quiet();show(e.name==='NotAllowedError'?denied:'Микрофон недоступен. Закройте другие приложения, использующие микрофон.')}}
+ }
+ if(manual||!R||!('processLocally' in R.prototype))return record()
+ const opts={langs:['en-US'],processLocally:true}
+ if(R.available){
+  show('Проверяю поддержку английского на устройстве…')
+  let status
+  try{status=await R.available(opts)}catch{status='unavailable'}
+  if(!active())return
+  if(status!=='available'){
+   if(status==='downloadable'&&R.install){
+    show('Для автоматической проверки нужен английский языковой пакет Chrome.')
+    action('Скачать английский (США)',async()=>{
+     show('Загрузка языкового пакета…')
+     let ok=false;try{ok=await R.install(opts)}catch{}
+     if(active())ok?show('Готово. Нажмите «Сказать».'):fallback('Не удалось установить пакет.')
+    })
+    action('Записать себя',record);return
+   }
+   if(status==='downloading')return fallback('Пакет загружается. Повторите попытку позже.')
+   return record()
+  }
+ }
  let z
- try{z=new R();z.processLocally=true;if(z.processLocally!==true)return unavailable()}catch{return unavailable()}
- rec=z;z.lang='en-US';z.maxAlternatives=3;b.classList.add('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Слушаю…';o.textContent='Говорите по-английски. Проверка только на устройстве.'
+ try{z=new R();z.processLocally=true;if(z.processLocally!==true)return record()}catch{return record()}
+ rec=z;z.lang='en-US';z.maxAlternatives=3;mark('Слушаю…');show('Говорите по-английски. Проверка на устройстве.')
  z.onresult=e=>{let a=Array.from(e.results[0],v=>v.transcript),pass=a.some(x=>norm(x)==norm(text)),heard=pass?a.find(x=>norm(x)==norm(text)):a[0];o.innerHTML='<p class="'+(pass?'good':'bad')+'">'+(pass?'Все слова распознаны':'Браузер услышал иначе')+'</p>';let node=document.createElement('p');node.textContent=heard;o.append(node);if(!pass){let t=norm(heard).split(' ');o.innerHTML+='<p>Образец: '+norm(text).split(' ').map((x,j)=>'<span class="'+(x==t[j]?'good':'bad')+'">'+x+'</span>').join(' ')+'</p>'}cb?.(pass)}
- z.onerror=e=>o.textContent=({'not-allowed':'Разрешите микрофон для сайта в Chrome.','audio-capture':'Микрофон занят или недоступен.','no-speech':'Не слышно речи. Попробуйте ещё раз.'}[e.error]||'Локальная проверка недоступна. Повторите по образцу.')
- z.onend=()=>{if(rec!==z)return;rec=null;if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать';b.classList.remove('listening')}
- try{z.start()}catch{quiet();o.textContent='Не удалось запустить микрофон.'}
+ z.onerror=e=>{if(rec!==z)return;quiet();if(e.error==='not-allowed')show(denied);else fallback(e.error==='no-speech'?'Не слышно речи. Нажмите «Сказать» ещё раз.':'Автоматическая проверка недоступна на этом устройстве.')}
+ z.onend=()=>{if(rec!==z)return;rec=null;quiet();if(o.textContent.startsWith('Говорите'))fallback('Речь не распознана. Попробуйте ещё раз.')}
+ try{z.start()}catch{quiet();fallback('Локальное распознавание не запустилось.')}
 }
 const ref=(i,j=-1)=>j<0?actual(i):D[i][2][j][0]
 function listen(i,j=-1,c=''){return ico('volume-2','say(ref('+i+','+j+'),this)','Прослушать',c)}
@@ -108,7 +177,7 @@ function searchWords(a=range(500),title='Все слова'){
  function fill(){let q=dialog.querySelector('input').value.toLowerCase();el('results').innerHTML=a.filter(i=>(term(i)+' '+label(i)).toLowerCase().includes(q)).map(i=>'<button class="tile" onclick="jump('+i+')">'+term(i)+'<small>'+label(i)+'</small></button>').join('')||'Ничего не найдено'}
  dialog.querySelector('input').oninput=fill;fill()
 }
-function render(){
+function render(){discardVoice();
  document.body.classList.toggle('dark',s.prefs.dark)
  $('nav').innerHTML=names.map((n,i)=>'<button class="'+(page==i?'on':'')+'" onclick="go('+i+')">'+icon(['book-open','refresh-cw','mic','chart-no-axes-column'][i])+n+'</button>').join('')
  $('aside').innerHTML=sidebar();$('aside .list').scrollTop=Math.max(0,s.lesson-3)*59
@@ -118,7 +187,7 @@ function render(){
  if(session)exercise();else if(page==1)review();else if(page==2)shadow();else if(page==3)progress();else if(!stage)card();else if(stage==6)examIntro('l'+s.lesson);else if(stage==4)shadow();else start(lesson(),stage)
  icons();let tab=$('.tabs .on');if(tab)tab.parentNode.scrollLeft=tab.offsetLeft-tab.parentNode.offsetLeft-50
 }
-function output(html){el('content').innerHTML='<section class="panel">'+html+'</section>';icons()}
+function output(html){discardVoice();el('content').innerHTML='<section class="panel">'+html+'</section>';icons()}
 function loopPhrase(i,j,b){
  if(b.classList.contains('playing'))return quiet()
  say(ref(i,j),b,s.prefs.speed,s.prefs.repeats)
