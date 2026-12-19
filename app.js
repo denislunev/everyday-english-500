@@ -2,8 +2,10 @@
 const $=s=>document.querySelector(s), el=s=>document.getElementById(s), main=$('article'),dialog=$('dialog'),pop=$('#hint')
 const range=n=>Array.from({length:n},(_,i)=>i),shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const icon=n=>'<i data-lucide="'+n+'"></i>',ico=(n,f,title,c='')=>'<button class="icon '+c+'" title="'+title+'" aria-label="'+title+'" onclick="'+f+'">'+icon(n)+'</button>',btn=(name,f,c='outline',n='')=>'<button class="btn '+c+'" onclick="'+f+'">'+(n?icon(n):'')+name+'</button>',icons=()=>window.lucide?.createIcons(),pad=n=>String(n).padStart(2,'0')
-const names=['Уроки','Повторение','Практика','Прогресс'],stages=['Словарь','Слова','EN → RU','RU → EN','Слушать','Говорить','Тест'],key='everyday500.v1'
-let L,D,P,M,words={},page=0,stage=0,session=null,ti,tip,delayed,autoTimer,matchLeft,settingsDefault={speed:1,pause:3,repeats:3,delay:0,auto:false,dark:false,english:true,russian:true,voice:'Heart'}
+const classic=new URLSearchParams(location.search).get('course')==='classic'
+const binName=k=>(classic?'./audio-':'./us26-')+k+'.bin'
+const names=['Уроки','Повторение','Практика','Прогресс'],stages=['Словарь','Слова','EN → RU','RU → EN','Слушать','Говорить','Тест'],key=classic?'everyday500.v1':'everyday500.us26.v1'
+let L,D,P,M,gloss={},words={},page=0,stage=0,session=null,ti,tip,delayed,autoTimer,matchLeft,settingsDefault={speed:1,pause:3,repeats:3,delay:0,auto:false,dark:false,english:true,russian:true,voice:'Heart'}
 let s={lesson:0,pos:{},stats:{},fav:{},tests:{},best:{},practice:{},prefs:{...settingsDefault}}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{toast('Память недоступна. Сохраните копию в настройках.')}},lesson=()=>range(25).map(i=>25*s.lesson+i),current=()=>s.lesson*25+(s.pos[s.lesson]||0),actual=i=>D[i][0],label=i=>D[i][1].split(' · ').at(-1),term=i=>actual(i)+(D[i][1].includes(' · ')?' '+D[i][1].split(' · ')[0]:''),stat=i=>s.stats[i]||{level:0,due:0,score:[0,0,0,0],tries:[0,0,0,0]},due=()=>range(500).filter(i=>stat(i).due&&stat(i).due<=Date.now()),seen=i=>stat(i).level>0,count=a=>a.filter(seen).length
@@ -20,10 +22,10 @@ async function downloadSound(b){
  try{
  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(res=>setTimeout(()=>res(false),5000))])
  if(!ready)throw Error()
- const cache=await caches.open('everyday500-v5:'+ready.scope)
+ const cache=await caches.open('everyday500-audio:'+ready.scope)
  for(let k=0;k<21;k++){
  b.textContent='Аудио · '+(k+1)+' из 21'
- let u='./audio-'+k+'.bin'
+ let u=binName(k)
  if(!(await cache.match(u))){let r=await fetch(u);if(!r.ok||r.redirected)throw Error();await cache.put(u,r)}
  }
  b.textContent='Все записи сохранены'
@@ -36,10 +38,10 @@ function eraseLocal(){
 function settings(){quiet();
  const option=(title,k,v,unit='')=>'<label>'+title+'<select onchange="pref(\''+k+'\',this.value)">'+v.map(x=>'<option value="'+x+'" '+(s.prefs[k]==x?'selected':'')+'>'+((k=='delay'&&x==-1)?'До нажатия':(k=='repeats'&&!x)?'Без конца':x+unit)+'</option>').join('')+'</select></label>'
  const check=(title,k)=>'<label>'+title+'<input type="checkbox" onchange="pref(\''+k+'\',this.checked)" '+(s.prefs[k]?'checked':'')+'></label>'
- modal('Настройки','<div class="actions space">'+btn('Установить приложение','installApp()','soft','download')+btn('О приложении','aboutCourse()','outline')+'</div>'+option('Скорость','speed',[.5,.6,.7,.8,.9,1,1.1,1.25],'×')+option('Повторений','repeats',[1,2,3,5,10,0])+option('Пауза','pause',range(10).map(n=>n+1),' с')+option('Скрывать блоки RU → EN','delay',[0,3,5,10,-1],' с')+check('Озвучивать новые карточки','auto')+check('Тёмная тема','dark')+check('Английский текст в практике','english')+check('Перевод в практике','russian')+'<p class="notice muted">Heart — американский голос Kokoro. Русские буквы передают звучание приблизительно. Удерживать микрофон не нужно. Кнопка «Сказать» завершает попытку при повторном нажатии.</p><h3>Проверка речи</h3><p>'+(useBrowser?'Браузер может отправлять голос сервису распознавания.':'Только на устройстве. Голос не отправляется.')+'</p>'+btn(useBrowser?'Отключить внешний сервис':'Распознавание через браузер','speechChoice()','soft')+'<div class="space">'+btn('Сохранить аудио офлайн','downloadSound(this)','soft','headphones')+'</div><h3>Прогресс на этом устройстве</h3><p class="muted">Сохраняется автоматически в этом браузере. Для переноса скачайте копию на старом адресе и загрузите её здесь.</p><div class="actions space">'+btn('Сохранить копию','backup()','soft','download')+btn('Загрузить копию','el(\'source\').click()','outline','upload')+'</div><input hidden type=file accept=".json" id="source" onchange="restore(this.files[0])"><div class="space">'+btn('Удалить мой прогресс','eraseLocal()','outline')+'</div><small>Словарь произношения CMUdict · <a href="./CMU-LICENSE.txt" target="_blank">Лицензия</a></small>')
+ modal('Настройки','<div class="notice"><b>'+(classic?'Первый курс':'Разговорный США · 500')+'</b><p>У каждого курса свой прогресс.</p><a href="'+(classic?'./':'./?course=classic')+'">'+(classic?'Открыть новый курс':'Открыть первый курс')+'</a></div><div class="actions space">'+btn('Установить приложение','installApp()','soft','download')+btn('О приложении','aboutCourse()','outline')+'</div>'+option('Скорость','speed',[.5,.6,.7,.8,.9,1,1.1,1.25],'×')+option('Повторений','repeats',[1,2,3,5,10,0])+option('Пауза','pause',range(10).map(n=>n+1),' с')+option('Скрывать блоки RU → EN','delay',[0,3,5,10,-1],' с')+check('Озвучивать новые карточки','auto')+check('Тёмная тема','dark')+check('Английский текст в практике','english')+check('Перевод в практике','russian')+'<p class="notice muted">Озвучка США — '+(classic?'Kokoro Heart':'CMU SLT')+'. Русские буквы передают звучание приблизительно. Удерживать микрофон не нужно. Кнопка «Сказать» завершает попытку при повторном нажатии.</p><h3>Проверка речи</h3><p>'+(useBrowser?'Браузер может отправлять голос сервису распознавания.':'Только на устройстве. Голос не отправляется.')+'</p>'+btn(useBrowser?'Отключить внешний сервис':'Распознавание через браузер','speechChoice()','soft')+'<div class="space">'+btn('Сохранить аудио офлайн','downloadSound(this)','soft','headphones')+'</div><h3>Прогресс на этом устройстве</h3><p class="muted">Сохраняется автоматически в этом браузере. Для переноса скачайте копию на старом адресе и загрузите её здесь.</p><div class="actions space">'+btn('Сохранить копию','backup()','soft','download')+btn('Загрузить копию','el(\'source\').click()','outline','upload')+'</div><input hidden type=file accept=".json" id="source" onchange="restore(this.files[0])"><div class="space">'+btn('Удалить мой прогресс','eraseLocal()','outline')+'</div><small>Словарь произношения CMUdict · <a href="./CMU-LICENSE.txt" target="_blank">Лицензия</a></small>')
 }
 function pref(k,v){s.prefs[k]=typeof v=='boolean'||k=='voice'?v:+v;save();document.body.classList.toggle('dark',s.prefs.dark);if(page==2||stage==4){quiet();render()}}
-function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='Everyday500.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({course:key,progress:s})],{type:'application/json'}));a.download=classic?'Everyday500.json':'Everyday500-US26.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function validBackup(v){
  let int=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max
  return v&&Object.keys(v).every(k=>['lesson','pos','stats','fav','tests','best','practice','prefs','missed'].includes(k))&&
@@ -48,9 +50,17 @@ function validBackup(v){
  Object.values(v.best).every(n=>int(n,100))&&(!v.missed||v.missed.every(i=>int(i,499)))&&
  Object.entries(v.tests).every(([k,z])=>/^(f|l[0-9]{1,2}|m[0-9]{3})$/.test(k)&&k===z.k&&int(z.idx,z.q.length)&&int(z.hits,z.q.length)&&z.miss.every(i=>int(i,499))&&z.q.every(([i,m,j])=>int(i,499)&&[1,2,3,5,7,8].includes(m)&&int(j,4)))
 }
-async function restore(f){if(!f)return;try{let t=await f.text(),v=JSON.parse(t);if(!validBackup(v)||t.length>3000000||/[<>&"']/.test(t.replace(/"/g,''))||!Number.isInteger(v.lesson)||!L[v.lesson]||!v.stats||!v.prefs||!v.tests||!v.pos||!v.fav||!v.best||!v.practice||!Object.values(v.tests).every(z=>Array.isArray(z.q)&&z.q.every(([i,m,j])=>D[i]?.[2][j]&&Number.isInteger(m)))||!Object.values(v.pos).every(n=>Number.isInteger(n)&&n>=0&&n<25))throw Error()
+async function restore(f){if(!f)return;try{let t=await f.text(),v=JSON.parse(t);if(v.course!==undefined){if(v.course!==key)return alert('Откройте в настройках курс, из которого сделана эта копия.');v=v.progress}else if(!classic)return alert('Эта копия из первого курса. Откройте его в настройках.');if(!validBackup(v)||t.length>3000000||/[<>&"']/.test(t.replace(/"/g,''))||!Number.isInteger(v.lesson)||!L[v.lesson]||!v.stats||!v.prefs||!v.tests||!v.pos||!v.fav||!v.best||!v.practice||!Object.values(v.tests).every(z=>Array.isArray(z.q)&&z.q.every(([i,m,j])=>D[i]?.[2][j]&&Number.isInteger(m)))||!Object.values(v.pos).every(n=>Number.isInteger(n)&&n>=0&&n<25))throw Error()
  if(confirm('Заменить текущий прогресс данными из копии?')){s=v;save();location.reload()}}catch{alert('Не удалось прочитать копию Everyday English 500.')}}
 let audio=new Audio(),stamp=0,pending,rec,cache=new Map(),playEl
+function loadSound(k){
+ if(!cache.has(k)){
+  if(cache.size>=4)cache.delete(cache.keys().next().value)
+  const loading=fetch(binName(k)).then(x=>{if(!x.ok||x.redirected)throw Error();return x.arrayBuffer()}).catch(e=>{if(cache.get(k)===loading)cache.delete(k);throw e})
+  cache.set(k,loading)
+ }
+ return cache.get(k)
+}
 function quiet(){el("heard")?.stopVoice?.();stamp++;clearTimeout(pending);audio.pause();audio.onended=null;audio.onerror=null;if(playEl){playEl.classList.remove('playing');playEl.setAttribute('aria-pressed','false');playEl=null}if(el('pause'))el('pause').hidden=true;if(rec){let old=rec;rec=null;old.onend=old.onerror=old.onresult=null;try{old.abort()}catch{};if(el('heard'))el('heard').textContent=''}document.querySelectorAll('.listening').forEach(b=>{b.classList.remove('listening');b.setAttribute('aria-pressed','false');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'})}
 async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  if(button?.classList.contains('playing')){quiet();return}
@@ -67,11 +77,10 @@ async function say(t,button,rate=s.prefs.speed,n=1,done=null){
   },1000*s.prefs.pause)
  }
  function system(){if(id===stamp){quiet();toast('Запись недоступна. Проверьте файлы курса.')}}
- if(!M[t])return system()
+ if(!M[t]&&M[t.toLowerCase()])t=t.toLowerCase();if(!M[t])return system()
  try{
  let [k,start,len]=M[t]
- if(!cache.has(k)){if(cache.size>3)cache.delete(cache.keys().next().value);cache.set(k,fetch('./audio-'+k+'.bin').then(x=>{if(!x.ok){cache.delete(k);throw Error()}return x.arrayBuffer()}))}
- let buf=await cache.get(k);if(id!=stamp)return
+ let buf=await loadSound(k);if(id!=stamp)return
  if(audio.src)URL.revokeObjectURL(audio.src)
  audio.src=URL.createObjectURL(new Blob([buf.slice(start,start+len)],{type:'audio/mpeg'}));audio.playbackRate=rate;audio.onended=finish;audio.onerror=system;await audio.play()
  }catch{system()}
@@ -119,8 +128,20 @@ function gradeSpeech(text,answers){
  return best
 }
 function beginSpeech(z,text,b,cb,o,show,action,fallback,mark,denied){
- let idle,limit,grace,answers=[],stopping=false
- const reset=()=>{clearTimeout(idle);clearTimeout(limit);clearTimeout(grace)}
+ let idle,limit,grace,restart,answers=[],stopping=false,prior=[],currentParts=[],last=Date.now(),restarts=0,started=false
+ const combine=(a,b)=>{
+  const out=a.slice()
+  for(const next of b){
+   if(!next.length)continue
+   const old=out.at(-1),same=old&&norm(old[0])===norm(next[0])
+   const doubled=norm(next[0]+' '+next[0])
+   if(same&&!(' '+norm(text)+' ').includes(' '+doubled+' ')){out[out.length-1]=[...new Set([...old,...next])].slice(0,5);continue}
+   if(old&&norm(next[0]).startsWith(norm(old[0])+' ')&&!norm(text).includes(doubled))out.pop()
+   out.push(next)
+  }
+  return out
+ }
+ const reset=()=>{clearTimeout(idle);clearTimeout(limit);clearTimeout(grace);clearTimeout(restart)}
  const job={button:b,abort(){reset();z.abort()},finish(){
   if(rec!==job||stopping)return
   stopping=true;reset();show('Проверяю…')
@@ -145,19 +166,32 @@ function beginSpeech(z,text,b,cb,o,show,action,fallback,mark,denied){
  rec=job;z.lang='en-US';z.continuous=true;z.interimResults=true;z.maxAlternatives=5
  mark('Готово');show('Включаю микрофон…')
  limit=setTimeout(job.finish,18000)
- z.onaudiostart=()=>{if(rec===job&&!stopping){show('Говорите! Пауза 2 секунды или повторное нажатие завершит попытку.');navigator.vibrate?.(45)}}
+ z.onaudiostart=()=>{if(rec===job&&!stopping&&!started){started=true;last=Date.now();show('Говорите! Пауза 2 секунды или повторное нажатие завершит попытку.');navigator.vibrate?.(45)}}
  z.onresult=e=>{
   if(rec!==job)return
-  const parts=Array.from(e.results,r=>Array.from(r,x=>x.transcript.trim()).filter(Boolean).slice(0,5)).filter(a=>a.length)
-  if(!parts.length)return
+  const incoming=Array.from(e.results,r=>Array.from(r,x=>x.transcript.trim()).filter(Boolean).slice(0,5)).filter(a=>a.length)
+  if(!incoming.length)return
+  currentParts=incoming
+  const parts=combine(prior,currentParts)
+  last=Date.now()
   const base=parts.map(a=>a[0]);answers=[base.join(' ')]
   parts.forEach((a,i)=>a.slice(1).forEach(t=>{if(answers.length<12){const v=base.slice();v[i]=t;answers.push(v.join(' '))}}))
   if(!stopping){o.textContent='Слышу: '+answers[0];clearTimeout(idle);idle=setTimeout(job.finish,2000)}
  }
- z.onend=complete
+ z.onend=()=>{
+  if(rec!==job)return
+  if(stopping||!started||Date.now()-last>=2000||restarts>=5)return complete()
+  prior=combine(prior,currentParts);currentParts=[]
+  clearTimeout(restart);restart=setTimeout(()=>{
+   if(rec!==job||stopping)return
+   if(Date.now()-last>=2000)return complete()
+   restarts++
+   try{z.start()}catch{complete()}
+  },120)
+ }
  z.onerror=e=>{
   if(rec!==job)return
-  if(stopping&&answers.length){complete();return}
+  if(answers.length&&(stopping||e.error==='no-speech')){complete();return}
   quiet()
   fallback(({'not-allowed':denied,'service-not-allowed':denied,network:'Нет ответа от сервиса распознавания. Проверьте интернет.','no-speech':'Не слышно речи. Повторите попытку.'})[e.error]||'Не удалось распознать речь. Попробуйте ещё раз.')
  }
@@ -257,7 +291,12 @@ async function hear(text,b,cb,manual=false){
 }
 const ref=(i,j=-1)=>j<0?actual(i):D[i][2][j][0]
 function listen(i,j=-1,c=''){return ico('volume-2','say(ref('+i+','+j+'),this)','Прослушать',c)}
-function sentence(t,i){return '<span class="sentence">'+t.replace(/[A-Za-z']+/g,x=>'<button class="token '+(term(i).toLowerCase().split(' ').includes(x.toLowerCase().split("'")[0])?'target':'')+'" onclick="hint(this)">'+x+'</button>')+'</span>'}
+function sentence(t,i){
+ if(!classic){
+  const phrase=actual(i).toLowerCase(),from=t.toLowerCase().indexOf(phrase)
+  return '<span class="sentence">'+t.replace(/[A-Za-z]+(?:'[a-zA-Z]+)*/g,(x,pos)=>'<button class="token '+(from>=0&&pos>=from&&pos<from+phrase.length?'target':'')+'" onclick="hint(this)">'+x+'</button>')+'</span>'
+ }
+ return '<span class="sentence">'+t.replace(/[A-Za-z']+/g,x=>'<button class="token '+(term(i).toLowerCase().split(' ').includes(x.toLowerCase().split("'")[0])?'target':'')+'" onclick="hint(this)">'+x+'</button>')+'</span>'}
 function soundNote(p){
  let tags=[]
  if(p.includes('θ')||p.includes('ð'))tags.push('Для th слегка высуньте кончик языка между зубами. '+(p.includes('θ')?'Звук /θ/ глухой.':'Звук /ð/ звонкий.'))
@@ -286,11 +325,13 @@ function searchWords(a=range(500),title='Все слова'){
  function fill(){let q=dialog.querySelector('input').value.toLowerCase();el('results').innerHTML=a.filter(i=>(term(i)+' '+label(i)).toLowerCase().includes(q)).map(i=>'<button class="tile" onclick="jump('+i+')">'+term(i)+'<small>'+label(i)+'</small></button>').join('')||'Ничего не найдено'}
  dialog.querySelector('input').oninput=fill;fill()
 }
-function render(){discardVoice();
+function render(){discardVoice()
+ if(page===0&&!navigator.connection?.saveData){const item=M[actual(current())];if(item)loadSound(item[0]).catch(()=>{})}
+ 
  document.body.classList.toggle('dark',s.prefs.dark)
  $('nav').innerHTML=names.map((n,i)=>'<button class="'+(page==i?'on':'')+'" onclick="go('+i+')">'+icon(['book-open','refresh-cw','mic','chart-no-axes-column'][i])+n+'</button>').join('')
  $('aside').innerHTML=sidebar();$('aside .list').scrollTop=Math.max(0,s.lesson-3)*59
- let header='<div class="banner"><div class="row"><button class="eyebrow" onclick="picker()">Урок '+pad(s.lesson+1)+' из 20 '+icon('chevron-down')+'</button></div><h1>'+L[s.lesson]+'</h1><span>25 слов &nbsp; · &nbsp; 125 примеров</span></div>'
+ let header='<div class="banner"><div class="row"><button class="eyebrow" onclick="picker()">Урок '+pad(s.lesson+1)+' из 20 '+icon('chevron-down')+'</button></div><h1>'+L[s.lesson]+'</h1><span>25 карточек · 125 примеров</span></div>'
  let tabs='<div class="tabs">'+stages.map((x,i)=>'<button class="'+(i==stage?'on':'')+'" onclick="go(0,'+i+')">'+(i==0?icon('book-open'):i==4?icon('headphones'):i==5?icon('mic'):i==6?icon('list-checks'):'')+x+'</button>').join('')+'</div>'
  main.innerHTML=(page==0?header+tabs:'')+'<div id="content"></div>'
  if(session)exercise();else if(page==1)review();else if(page==2)shadow();else if(page==3)progress();else if(!stage)card();else if(stage==6)examIntro('l'+s.lesson);else if(stage==4)shadow();else start(lesson(),stage)
@@ -302,8 +343,9 @@ function loopPhrase(i,j,b){
  say(ref(i,j),b,s.prefs.speed,s.prefs.repeats)
 }
 function card(){
- let i=current(),[w,r,e]=D[i],p=P[w.toLowerCase()]
- output('<div class="row"><button class="muted" onclick="searchWords(lesson(),L[s.lesson])">'+icon('list')+'Слово '+(i%25+1)+' из 25</button><div class="actions">'+ico('search','searchWords()','Поиск','mobile')+ico('chevron-left','previous()','Предыдущее слово')+ico('chevron-right','forwardCard()','Следующее слово')+ico('star','favorite('+i+',this)','В избранное',s.fav[i]?'favorite':'')+'</div></div><div class="word"><button class="big" onclick="hint(this)">'+w+'</button>'+listen(i,-1,'sound')+'</div><div class="phon">'+p[0]+'<span class="ipa">/'+p[1]+'/</span></div><div class="meaning">'+(term(i)!=w?term(i)+' — ':'')+label(i)+'</div>'+controls(i,-1)+'<div class="examples"><h3>Примеры в речи</h3>'+e.map(([t,r],j)=>'<div class="example">'+listen(i,j)+'<div>'+sentence(t,i)+'<br><small>'+r+'</small></div><div class="phraseOps">'+ico('repeat-2','loopPhrase('+i+','+j+',this)','Повторять фразу')+ico('mic','hear(ref('+i+','+j+'),this);el(\'heard\').scrollIntoView({block:\'nearest\'})','Сказать пример','micOnly')+'</div></div>').join('')+'</div><div class="row footer">'+btn('Назад','previous()')+btn('Повторить позже','advance(false)','soft')+btn('Знаю','advance(true)','primary','check')+'</div>')
+ let i=current(),[w,r,e]=D[i],p=P[w.toLowerCase()]||['','']
+ const note=classic?'':({'lethally':'В описаниях смертельной опасности. В обычном разговоре чаще говорят deadly или dangerously.','pretty definitely':'Почти наверняка. В обычной речи часто проще сказать I’m pretty sure.','frivolous':'Чуть формальнее, чем silly. Часто о жалобах и необязательных тратах.','prevail':'Более формальное слово. Для обычного разговора запомни фразу Common sense will prevail.','inquisitive':'Часто звучит одобрительно. Nosy — неодобрительно, когда лезут в чужие дела.','bummed':'Неформальное слово для разговора со знакомыми.','my go-to':'Дефис пишется перед существительным. Например, my go-to place.','facial expression':'В разговоре также часто говорят the look on his face.','however':'В разговоре для противопоставления часто хватает but.'})[w]||''
+ output('<div class="row"><button class="muted" onclick="searchWords(lesson(),L[s.lesson])">'+icon('list')+'Слово '+(i%25+1)+' из 25</button><div class="actions">'+ico('search','searchWords()','Поиск','mobile')+ico('chevron-left','previous()','Предыдущее слово')+ico('chevron-right','forwardCard()','Следующее слово')+ico('star','favorite('+i+',this)','В избранное',s.fav[i]?'favorite':'')+'</div></div><div class="word"><button class="big" onclick="hint(this)">'+w+'</button>'+listen(i,-1,'sound')+'</div><div class="phon">'+p[0]+'<span class="ipa">/'+p[1]+'/</span></div><div class="meaning">'+(term(i)!=w?term(i)+' — ':'')+label(i)+'</div>'+(note?'<p class="muted space">'+note+'</p>':'')+controls(i,-1)+'<div class="examples"><h3>Примеры в речи</h3>'+e.map(([t,r],j)=>'<div class="example">'+listen(i,j)+'<div>'+sentence(t,i)+'<br><small>'+r+'</small></div><div class="phraseOps">'+ico('repeat-2','loopPhrase('+i+','+j+',this)','Повторять фразу')+ico('mic','hear(ref('+i+','+j+'),this);el(\'heard\').scrollIntoView({block:\'nearest\'})','Сказать пример','micOnly')+'</div></div>').join('')+'</div><div class="row footer">'+btn('Назад','previous()')+btn('Повторить позже','advance(false)','soft')+btn('Знаю','advance(true)','primary','check')+'</div>')
  if(s.prefs.auto)say(w,$('.sound'))
 }
 function controls(i,j){let x='ref('+i+','+j+')';return '<div class="actions">'+btn('Медленно','say('+x+',this,.7)','outline','turtle')+btn('Повторять','say('+x+',this,s.prefs.speed,s.prefs.repeats)','outline','repeat-2')+btn('Сказать','hear('+x+',this)','soft','mic')+'<span id="pause" hidden>'+ico('square','quiet()','Стоп','soft')+'</span></div><div class="muted" id="heard" aria-live="polite"></div>'}
@@ -317,7 +359,7 @@ function start(ids,mode,k=''){window.scrollTo(0,0);
  let q=shuffle(ids).map((i,n)=>[i,mode===1?n%2?7:1:mode,Math.floor(Math.random()*5)])
  if(k){
  let final=k==='f'
- q=[...shuffle(ids).map((i,n)=>[i,n%2?1:8,final?4:2]),...shuffle(ids).map((i,n)=>[i,final?(n%2?3:7):[7,2,3,5,7][n%5],final?4:3])]
+ q=[...shuffle(ids).map((i,n)=>[i,n%2?1:8,final?4:2]),...shuffle(ids).map((i,n)=>[i,final?(n%2?3:2):[7,2,3,5,7][n%5],final?4:3])]
  }
  session={q,idx:0,hits:0,miss:[],k,mode,answered:false}
  if(k)s.tests[k]=session
@@ -337,8 +379,8 @@ function exercise(){
  if(z.answered){output(base+'<div id="reply"></div>');return feedback()}
  let body=''
  if(m==1||m==7||m==8){
- let a=m==7?term:label,opts=shuffle([i,...shuffle(lesson().includes(i)?lesson():range(500)).filter(k=>a(k)!=a(i)).slice(0,3)])
- if(m==7&&z.k==='f'){
+ let a=m==7?term:label,opts=shuffle([i,...shuffle(lesson().includes(i)?lesson():range(500)).filter(k=>a(k)!=a(i)&&label(k)!==label(i)).slice(0,3)])
+ if(m==7&&!z.k&&page===1){
  body='<p class="space">Вспомните английское слово</p><h2>'+label(i)+'</h2><div class="space">'+btn('Проверить себя','revealWord('+i+')','primary')+'</div><div id="model"></div>'
  }else{
  body='<p class="space">'+(m==8?'Прослушайте слово и выберите перевод':'Выберите перевод')+'</p><div class="prompt actions">'+(m==8?listen(i,-1,'sound'):m==7?label(i):term(i)+' '+listen(i))+'</div><div class="grid">'+opts.map(k=>btn(a(k),'answer('+(k==i)+')','outline')).join('')+'</div>'
@@ -356,7 +398,7 @@ function exercise(){
  }else blocks()
  return
  }else if(m===5){
- body='<p class="space">Скажите по-английски. Используйте <b>'+term(i)+'</b>.</p><div class="prompt">'+r+'</div><div class="actions">'+btn('Сказать','speakTask()','primary','mic')+btn('Показать образец','revealPhrase()')+'</div><div id="heard" class="muted"></div><div id="model"></div>'
+ body='<p class="space">Скажите по-английски.</p><details><summary>Подсказать слово</summary><b>'+term(i)+'</b></details><p hidden></p><div class="prompt">'+r+'</div><div class="actions">'+btn('Сказать','speakTask()','primary','mic')+btn('Показать образец','revealPhrase()')+'</div><div id="heard" class="muted"></div><div id="model"></div>'
  }
  output(base+'<div id="task">'+body+'</div><div id="reply"></div>')
 }
@@ -375,7 +417,7 @@ function grade(){
  let text=picked.map(i=>correct[i]).join(' '),a=text.toLowerCase(),b=correct.join(' ').toLowerCase()
  if(a===b)return answer(true)
  let [i,m,j]=session.q[session.idx]
- if(m===2){
+ if(m===2&&!session.k){
  el('blocks').innerHTML='<div class="notice">Ваш перевод: '+text+'<br>Образец: '+D[i][2][j][1]+'</div>'+rateOwn()
  }else answer(false)
 }
@@ -434,8 +476,12 @@ function progress(){
 }
 function wordStats(){modal('Результаты по словам','<p class="muted space">Чтение · Слух · Вспоминание · Речь</p>'+range(500).filter(i=>stat(i).tries.some(Boolean)).map(i=>'<button class="tile" onclick="jump('+i+')">'+term(i)+'<small>'+stat(i).tries.map((v,k)=>v?Math.round(100*stat(i).score[k]/v)+'%':'—').join(' · ')+'</small></button>').join('')+'<p class="muted">Здесь появляются слова после упражнений.</p>')}
 async function init(){
- try{let [data,clips]=await Promise.all(['data','clips'].map(f=>fetch('./'+f+'.json').then(x=>x.json())));[L,D,P]=data;M=clips;D.forEach(([w],i)=>words[w.toLowerCase()]=i);render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+ try{let [data,clips]=await Promise.all((classic?['data','clips']:['us-data','us-clips']).map(f=>fetch('./'+f+'.json').then(x=>x.json())));[L,D,P,gloss=classicGloss]=data;M=clips;D.forEach(([w],i)=>words[w.toLowerCase()]=i);render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})}
  catch(err){console.error(err);main.textContent='Не удалось загрузить курс. Обновите страницу при подключении к сети.'}
 }
-const gloss={"a": "неопределённый артикль", "about": "о, насчёт", "agreed": "согласился", "all": "всё, все", "an": "неопределённый артикль", "any": "какой-нибудь", "anyone": "кто-нибудь", "anytime": "в любое время", "are": "форма глагола be", "at": "в, у", "bad": "плохой", "be": "быть", "been": "был, бывал", "being": "быть, находиться", "better": "лучше", "bit": "немного", "blocks": "кварталы", "book": "забронировать", "by": "у, рядом с", "called": "позвонил", "can": "могу, можешь", "can't": "не могу", "canceled": "отменили", "car": "машина", "caught": "попал, поймал", "caused": "вызвало", "causing": "вызывает", "ceiling": "потолок", "changed": "изменил", "class": "занятие", "closed": "закрыто", "coming": "идёт, приходит", "cost": "стоить", "could": "мог бы", "couldn't": "не мог бы", "day": "день", "did": "вспомогательный глагол прошедшего времени", "didn't": "отрицание в прошедшем времени", "died": "разрядился, умер", "do": "делать, также вспомогательный глагол", "does": "форма do", "doesn't": "отрицание с he, she, it", "doing": "делаешь", "don't": "не, не делай", "door": "дверь", "easy": "легко", "ended": "закончилось", "ending": "конец", "even": "даже", "everyone's": "все (everyone is)", "far": "далеко", "feel": "чувствовать", "feels": "ощущается", "felt": "чувствовал", "find": "найти", "floor": "пол", "for": "для, за", "forgot": "забыл", "found": "нашёл", "from": "из, от", "front": "передняя часть, спереди", "gets": "становится, получает", "getting": "становится", "go": "идти, ехать", "going": "идёт, собирается", "got": "получил, есть", "grab": "взять, перекусить", "guy": "парень", "hand": "рука, помощь", "hang": "висеть, подождать (hang on)", "happen": "случиться", "happened": "случилось", "happens": "случается", "hard": "трудно", "hate": "ненавидеть", "have": "иметь", "he": "он", "he's": "он (he is / he has)", "heading": "направляюсь", "hear": "слышать", "heard": "услышал", "helps": "помогает", "here": "здесь, сюда", "here's": "вот", "him": "его, ему", "his": "его", "home": "домой, дома", "how's": "как (how is)", "hurt": "болеть, причинить боль", "hurts": "болит", "i": "я", "i'd": "я бы", "i'll": "я буду", "i'm": "я (I am)", "in": "в", "is": "форма глагола be", "isn't": "не является", "it": "это, он, она", "it'll": "это будет", "it's": "это (it is)", "keep": "оставить, продолжать", "killing": "убивает, мучает", "knows": "знает", "let": "позволить", "let's": "давай, давайте", "light": "свет, светофор", "like": "нравиться, как", "little": "немного", "long": "долго, длинный", "longer": "дольше", "looking": "смотрю, ищу", "looks": "выглядит", "love": "любить", "made": "сделал, успел", "me": "меня, мне", "mean": "иметь в виду", "meant": "имел в виду, собирался", "met": "встретились", "might": "возможно, мог бы", "mind": "мнение, ум", "miss": "скучать, пропустить", "missed": "пропустил", "movie": "фильм", "much": "много, сильно", "my": "мой", "name": "имя", "names": "имена", "news": "новости", "night": "ночь", "no": "нет, без", "not": "не", "oat": "овсяный", "of": "из, о", "off": "прочь, выключено", "oh": "о, а", "on": "на, включено", "one": "один", "online": "в интернете", "only": "только", "out": "наружу", "over": "через, над", "paying": "плачу", "perfectly": "вполне", "please": "пожалуйста", "plenty": "много", "pretty": "довольно", "price": "цена", "quick": "быстро, быстрый", "reading": "чтение", "said": "сказал", "sale": "распродажа", "saw": "видел", "say": "сказать", "says": "говорит", "sec": "секундочка", "seems": "кажется", "seen": "видел", "she": "она", "she's": "она (she is / she has)", "should": "стоит, следует", "show": "сериал, шоу", "six": "шесть", "skip": "пропустить", "skipped": "пропустил", "some": "немного, несколько", "someone's": "кто-то (someone is)", "something's": "что-то (something is)", "sometime": "как-нибудь", "sorry": "извини", "sound": "звучать", "sounds": "звучит", "speak": "говорить", "split": "разделить", "starts": "начинается", "staying": "остаёшься", "stopped": "остановился", "store": "магазин", "sure": "уверен", "talked": "разговаривал", "tell": "сказать, рассказать", "thanks": "спасибо", "that": "то, что", "that's": "это (that is)", "the": "определённый артикль", "them": "их, им", "there": "там, туда", "there's": "есть, имеется", "these": "эти", "they": "они", "they're": "они (they are)", "this": "этот, это", "thought": "думал", "to": "к, частица перед глаголом", "too": "тоже, слишком", "touch": "трогать", "trip": "поездка", "truck": "грузовик, пикап", "two": "два", "up": "вверх", "us": "нас, нам", "use": "использовать", "used": "привыкший, использованный", "waiting": "ожидание", "wall": "стена", "wanted": "хотел", "warned": "предупредили", "was": "был, была", "watch": "смотреть, следить", "way": "путь, способ", "we": "мы", "we'll": "мы будем", "we're": "мы (we are)", "weekend": "выходные", "went": "пошёл", "what": "что, какой", "what's": "что (what is)", "when's": "когда (when is)", "where's": "где (where is)", "who's": "кто (who is)", "will": "показатель будущего времени", "with": "с", "woke": "проснулся", "won't": "не будет", "wonder": "интересоваться", "work": "работа, работать", "worked": "сработало, работал", "working": "работает", "works": "работает", "would": "бы", "yes": "да", "yet": "ещё, пока", "you": "ты, вы", "you're": "ты, вы (you are)", "you've": "у тебя есть (you have)", "your": "твой, ваш"}
+const classicGloss={"a": "неопределённый артикль", "about": "о, насчёт", "agreed": "согласился", "all": "всё, все", "an": "неопределённый артикль", "any": "какой-нибудь", "anyone": "кто-нибудь", "anytime": "в любое время", "are": "форма глагола be", "at": "в, у", "bad": "плохой", "be": "быть", "been": "был, бывал", "being": "быть, находиться", "better": "лучше", "bit": "немного", "blocks": "кварталы", "book": "забронировать", "by": "у, рядом с", "called": "позвонил", "can": "могу, можешь", "can't": "не могу", "canceled": "отменили", "car": "машина", "caught": "попал, поймал", "caused": "вызвало", "causing": "вызывает", "ceiling": "потолок", "changed": "изменил", "class": "занятие", "closed": "закрыто", "coming": "идёт, приходит", "cost": "стоить", "could": "мог бы", "couldn't": "не мог бы", "day": "день", "did": "вспомогательный глагол прошедшего времени", "didn't": "отрицание в прошедшем времени", "died": "разрядился, умер", "do": "делать, также вспомогательный глагол", "does": "форма do", "doesn't": "отрицание с he, she, it", "doing": "делаешь", "don't": "не, не делай", "door": "дверь", "easy": "легко", "ended": "закончилось", "ending": "конец", "even": "даже", "everyone's": "все (everyone is)", "far": "далеко", "feel": "чувствовать", "feels": "ощущается", "felt": "чувствовал", "find": "найти", "floor": "пол", "for": "для, за", "forgot": "забыл", "found": "нашёл", "from": "из, от", "front": "передняя часть, спереди", "gets": "становится, получает", "getting": "становится", "go": "идти, ехать", "going": "идёт, собирается", "got": "получил, есть", "grab": "взять, перекусить", "guy": "парень", "hand": "рука, помощь", "hang": "висеть, подождать (hang on)", "happen": "случиться", "happened": "случилось", "happens": "случается", "hard": "трудно", "hate": "ненавидеть", "have": "иметь", "he": "он", "he's": "он (he is / he has)", "heading": "направляюсь", "hear": "слышать", "heard": "услышал", "helps": "помогает", "here": "здесь, сюда", "here's": "вот", "him": "его, ему", "his": "его", "home": "домой, дома", "how's": "как (how is)", "hurt": "болеть, причинить боль", "hurts": "болит", "i": "я", "i'd": "я бы", "i'll": "я буду", "i'm": "я (I am)", "in": "в", "is": "форма глагола be", "isn't": "не является", "it": "это, он, она", "it'll": "это будет", "it's": "это (it is)", "keep": "оставить, продолжать", "killing": "убивает, мучает", "knows": "знает", "let": "позволить", "let's": "давай, давайте", "light": "свет, светофор", "like": "нравиться, как", "little": "немного", "long": "долго, длинный", "longer": "дольше", "looking": "смотрю, ищу", "looks": "выглядит", "love": "любить", "made": "сделал, успел", "me": "меня, мне", "mean": "иметь в виду", "meant": "имел в виду, собирался", "met": "встретились", "might": "возможно, мог бы", "mind": "мнение, ум", "miss": "скучать, пропустить", "missed": "пропустил", "movie": "фильм", "much": "много, сильно", "my": "мой", "name": "имя", "names": "имена", "news": "новости", "night": "ночь", "no": "нет, без", "not": "не", "oat": "овсяный", "of": "из, о", "off": "прочь, выключено", "oh": "о, а", "on": "на, включено", "one": "один", "online": "в интернете", "only": "только", "out": "наружу", "over": "через, над", "paying": "плачу", "perfectly": "вполне", "please": "пожалуйста", "plenty": "много", "pretty": "довольно", "price": "цена", "quick": "быстро, быстрый", "reading": "чтение", "said": "сказал", "sale": "распродажа", "saw": "видел", "say": "сказать", "says": "говорит", "sec": "секундочка", "seems": "кажется", "seen": "видел", "she": "она", "she's": "она (she is / she has)", "should": "стоит, следует", "show": "сериал, шоу", "six": "шесть", "skip": "пропустить", "skipped": "пропустил", "some": "немного, несколько", "someone's": "кто-то (someone is)", "something's": "что-то (something is)", "sometime": "как-нибудь", "sorry": "извини", "sound": "звучать", "sounds": "звучит", "speak": "говорить", "split": "разделить", "starts": "начинается", "staying": "остаёшься", "stopped": "остановился", "store": "магазин", "sure": "уверен", "talked": "разговаривал", "tell": "сказать, рассказать", "thanks": "спасибо", "that": "то, что", "that's": "это (that is)", "the": "определённый артикль", "them": "их, им", "there": "там, туда", "there's": "есть, имеется", "these": "эти", "they": "они", "they're": "они (they are)", "this": "этот, это", "thought": "думал", "to": "к, частица перед глаголом", "too": "тоже, слишком", "touch": "трогать", "trip": "поездка", "truck": "грузовик, пикап", "two": "два", "up": "вверх", "us": "нас, нам", "use": "использовать", "used": "привыкший, использованный", "waiting": "ожидание", "wall": "стена", "wanted": "хотел", "warned": "предупредили", "was": "был, была", "watch": "смотреть, следить", "way": "путь, способ", "we": "мы", "we'll": "мы будем", "we're": "мы (we are)", "weekend": "выходные", "went": "пошёл", "what": "что, какой", "what's": "что (what is)", "when's": "когда (when is)", "where's": "где (where is)", "who's": "кто (who is)", "will": "показатель будущего времени", "with": "с", "woke": "проснулся", "won't": "не будет", "wonder": "интересоваться", "work": "работа, работать", "worked": "сработало, работал", "working": "работает", "works": "работает", "would": "бы", "yes": "да", "yet": "ещё, пока", "you": "ты, вы", "you're": "ты, вы (you are)", "you've": "у тебя есть (you have)", "your": "твой, ваш"}
 init()
+
+const usStyle=document.createElement('style')
+usStyle.textContent='.word{align-items:center;gap:10px}.word .big{text-align:left;overflow-wrap:anywhere;font-size:clamp(24px,7.2vw,39px);letter-spacing:-.6px;min-width:0}.word .sound{flex-shrink:0}.phon,.ipa,.meaning,.prompt{overflow-wrap:anywhere}.notice a{color:inherit;text-decoration:underline}details>summary{cursor:pointer;color:var(--accent);padding:9px 0}.panel .actions{flex-wrap:wrap}.panel .btn{white-space:normal;overflow-wrap:anywhere}'
+document.head.append(usStyle)
