@@ -13,7 +13,7 @@ function record(i,good,skill=-1){
  s.stats[i]=t;save()
 }
 function toast(t){clearTimeout(ti);el('toast').hidden=false;el('toast').textContent=t;ti=setTimeout(()=>el('toast').hidden=true,3500)}
-function modal(title,body){pop.hidden=true;dialog.innerHTML='<div class="row"><h2>'+title+'</h2>'+ico('x','dialog.close()','Закрыть')+'</div>'+body;if(!dialog.open)dialog.showModal();dialog.scrollTop=0;icons()}
+function modal(title,body){quiet();pop.hidden=true;dialog.innerHTML='<div class="row"><h2>'+title+'</h2>'+ico('x','dialog.close()','Закрыть')+'</div>'+body;if(!dialog.open)dialog.showModal();dialog.scrollTop=0;icons()}
 async function downloadSound(b){
  if(!navigator.serviceWorker||!window.caches){b.textContent='Кеш браузера недоступен';return}
  b.disabled=true
@@ -36,7 +36,7 @@ function eraseLocal(){
 function settings(){quiet();
  const option=(title,k,v,unit='')=>'<label>'+title+'<select onchange="pref(\''+k+'\',this.value)">'+v.map(x=>'<option value="'+x+'" '+(s.prefs[k]==x?'selected':'')+'>'+((k=='delay'&&x==-1)?'До нажатия':(k=='repeats'&&!x)?'Без конца':x+unit)+'</option>').join('')+'</select></label>'
  const check=(title,k)=>'<label>'+title+'<input type="checkbox" onchange="pref(\''+k+'\',this.checked)" '+(s.prefs[k]?'checked':'')+'></label>'
- modal('Настройки','<div class="actions space">'+btn('Установить приложение','installApp()','soft','download')+btn('О приложении','aboutCourse()','outline')+'</div>'+option('Скорость','speed',[.5,.6,.7,.8,.9,1,1.1,1.25],'×')+option('Повторений','repeats',[1,2,3,5,10,0])+option('Пауза','pause',range(10).map(n=>n+1),' с')+option('Скрывать блоки RU → EN','delay',[0,3,5,10,-1],' с')+check('Озвучивать новые карточки','auto')+check('Тёмная тема','dark')+check('Английский текст в практике','english')+check('Перевод в практике','russian')+'<p class="notice muted">Heart — американский голос Kokoro. Русские буквы передают звучание приблизительно. Удерживать микрофон не нужно. Проверка речи доступна только при локальном распознавании на устройстве.</p><div class="space">'+btn('Сохранить аудио офлайн','downloadSound(this)','soft','headphones')+'</div><h3>Прогресс на этом устройстве</h3><p class="muted">Сохраняется автоматически в этом браузере. Для переноса скачайте копию на старом адресе и загрузите её здесь.</p><div class="actions space">'+btn('Сохранить копию','backup()','soft','download')+btn('Загрузить копию','el(\'source\').click()','outline','upload')+'</div><input hidden type=file accept=".json" id="source" onchange="restore(this.files[0])"><div class="space">'+btn('Удалить мой прогресс','eraseLocal()','outline')+'</div><small>Словарь произношения CMUdict · <a href="./CMU-LICENSE.txt" target="_blank">Лицензия</a></small>')
+ modal('Настройки','<div class="actions space">'+btn('Установить приложение','installApp()','soft','download')+btn('О приложении','aboutCourse()','outline')+'</div>'+option('Скорость','speed',[.5,.6,.7,.8,.9,1,1.1,1.25],'×')+option('Повторений','repeats',[1,2,3,5,10,0])+option('Пауза','pause',range(10).map(n=>n+1),' с')+option('Скрывать блоки RU → EN','delay',[0,3,5,10,-1],' с')+check('Озвучивать новые карточки','auto')+check('Тёмная тема','dark')+check('Английский текст в практике','english')+check('Перевод в практике','russian')+'<p class="notice muted">Heart — американский голос Kokoro. Русские буквы передают звучание приблизительно. Удерживать микрофон не нужно. Кнопка «Сказать» завершает попытку при повторном нажатии.</p><h3>Проверка речи</h3><p>'+(useBrowser?'Браузер может отправлять голос сервису распознавания.':'Только на устройстве. Голос не отправляется.')+'</p>'+btn(useBrowser?'Отключить внешний сервис':'Распознавание через браузер','speechChoice()','soft')+'<div class="space">'+btn('Сохранить аудио офлайн','downloadSound(this)','soft','headphones')+'</div><h3>Прогресс на этом устройстве</h3><p class="muted">Сохраняется автоматически в этом браузере. Для переноса скачайте копию на старом адресе и загрузите её здесь.</p><div class="actions space">'+btn('Сохранить копию','backup()','soft','download')+btn('Загрузить копию','el(\'source\').click()','outline','upload')+'</div><input hidden type=file accept=".json" id="source" onchange="restore(this.files[0])"><div class="space">'+btn('Удалить мой прогресс','eraseLocal()','outline')+'</div><small>Словарь произношения CMUdict · <a href="./CMU-LICENSE.txt" target="_blank">Лицензия</a></small>')
 }
 function pref(k,v){s.prefs[k]=typeof v=='boolean'||k=='voice'?v:+v;save();document.body.classList.toggle('dark',s.prefs.dark);if(page==2||stage==4){quiet();render()}}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='Everyday500.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
@@ -51,11 +51,21 @@ function validBackup(v){
 async function restore(f){if(!f)return;try{let t=await f.text(),v=JSON.parse(t);if(!validBackup(v)||t.length>3000000||/[<>&"']/.test(t.replace(/"/g,''))||!Number.isInteger(v.lesson)||!L[v.lesson]||!v.stats||!v.prefs||!v.tests||!v.pos||!v.fav||!v.best||!v.practice||!Object.values(v.tests).every(z=>Array.isArray(z.q)&&z.q.every(([i,m,j])=>D[i]?.[2][j]&&Number.isInteger(m)))||!Object.values(v.pos).every(n=>Number.isInteger(n)&&n>=0&&n<25))throw Error()
  if(confirm('Заменить текущий прогресс данными из копии?')){s=v;save();location.reload()}}catch{alert('Не удалось прочитать копию Everyday English 500.')}}
 let audio=new Audio(),stamp=0,pending,rec,cache=new Map(),playEl
-function quiet(){el("heard")?.stopVoice?.();stamp++;clearTimeout(pending);audio.pause();audio.onended=null;audio.onerror=null;playEl?.classList.remove('playing');if(el('pause'))el('pause').hidden=true;if(rec){rec.onend=rec.onerror=rec.onresult=null;rec.abort();rec=null}document.querySelectorAll('.listening').forEach(b=>{b.classList.remove('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'})}
+function quiet(){el("heard")?.stopVoice?.();stamp++;clearTimeout(pending);audio.pause();audio.onended=null;audio.onerror=null;if(playEl){playEl.classList.remove('playing');playEl.setAttribute('aria-pressed','false');playEl=null}if(el('pause'))el('pause').hidden=true;if(rec){let old=rec;rec=null;old.onend=old.onerror=old.onresult=null;try{old.abort()}catch{};if(el('heard'))el('heard').textContent=''}document.querySelectorAll('.listening').forEach(b=>{b.classList.remove('listening');b.setAttribute('aria-pressed','false');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'})}
 async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  if(button?.classList.contains('playing')){quiet();return}
- quiet();let id=stamp;playEl=button;button?.classList.add('playing');if(el('pause'))el('pause').hidden=false
- function finish(){if(id!=stamp)return;button?.classList.remove('playing');if(n!==1||done){pending=setTimeout(()=>{if(id!==stamp)return;if(n!==1)say(t,button,rate,n===0?0:n-1,done);else done()},s.prefs.pause*1000)}else quiet()}
+ quiet();let id=stamp;playEl=button;button?.classList.add('playing');button?.setAttribute('aria-pressed','true');if(el('pause'))el('pause').hidden=false
+ function finish(){
+  if(id!==stamp)return
+  if(n===1&&!done){quiet();return}
+  pending=setTimeout(()=>{
+   if(id!==stamp)return
+   if(n===1){done();return}
+   if(n>1)n--
+   audio.currentTime=0
+   audio.play().catch(system)
+  },1000*s.prefs.pause)
+ }
  function system(){if(id===stamp){quiet();toast('Запись недоступна. Проверьте файлы курса.')}}
  if(!M[t])return system()
  try{
@@ -67,32 +77,122 @@ async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  }catch{system()}
 }
 function norm(t){return t.toLowerCase().replaceAll('’',"'").replace(/[^a-z' ]/g,'').replace(/\b(i'm|you're|we're|they're|he's|she's|it's|that's|there's|what's|where's|how's|when's|let's|don't|can't|won't|didn't|isn't|i'll|we'll|i'd|who's|it'll)\b/g,w=>({"don't":'do not',"can't":'cannot',"won't":'will not',"didn't":'did not',"isn't":'is not',"let's":'let us',"i'd":'i would'}[w]||w.replace("'m"," am").replace("'re"," are").replace("'s"," is").replace("'ll"," will"))).trim().replace(/ +/g,' ')}
+const consentKey='ee500.browserSpeech.v1'
+let useBrowser=false
+try{useBrowser=localStorage.getItem(consentKey)==='yes'}catch{}
+function speechChoice(next){
+ if(useBrowser){
+  useBrowser=false;try{localStorage.removeItem(consentKey)}catch{}
+  settings();return
+ }
+ modal('Распознавание через браузер','<p class="space">Когда вы нажимаете «Сказать», браузер может передавать голос внешнему сервису, например Google, для распознавания. Сервис обрабатывает аудио по своим правилам. Может потребоваться интернет.</p><p>Приложение не сохраняет речь и текст ответа на сервере. Выбор запоминается в этом браузере. Отключить можно в настройках курса.</p><div class="stack space"><button class="btn primary" id="allowSpeech">Согласен, включить</button><button class="btn outline" onclick="dialog.close()">Оставить на устройстве</button></div>')
+ el('allowSpeech').onclick=()=>{
+  useBrowser=true;try{localStorage.setItem(consentKey,'yes')}catch{}
+  dialog.close();if(next)next();else settings()
+ }
+}
+const lightWords=new Set('a an the to in on of at for is are am and'.split(' '))
+const sameSound={two:'to',too:'to',four:'for',their:'there',hear:'here',right:'write',buy:'by',bye:'by',see:'sea',no:'know',meet:'meat',week:'weak',new:'knew',ok:'okay'}
+function gradeSpeech(text,answers){
+ const tokens=x=>norm(x).replace(/\bcan not\b/g,'cannot').split(' ').filter(Boolean)
+ const goal=tokens(text),weights=goal.map(w=>lightWords.has(w)?.5:1),total=weights.reduce((x,y)=>x+y,0)
+ let best
+ for(const answer of answers){
+  const words=tokens(answer).slice(0,80),n=words.length
+  const grid=Array.from({length:goal.length+1},()=>Array(n+1).fill(0))
+  const match=(x,y)=>x===y?2:(sameSound[x]||x)===(sameSound[y]||y)?1:0
+  for(let i=1;i<=goal.length;i++)for(let j=1;j<=n;j++){
+   const m=match(goal[i-1],words[j-1])
+   grid[i][j]=Math.max(grid[i-1][j],grid[i][j-1],grid[i-1][j-1]+(m?weights[i-1]:0))
+  }
+  let marks=goal.map(()=>0),i=goal.length,j=n
+  while(i&&j){
+   if(grid[i][j]===grid[i][j-1])j--
+   else if(grid[i][j]===grid[i-1][j])i--
+   else marks[i-1]=match(goal[--i],words[--j])
+  }
+  const score=grid[goal.length][n]/(total||1),exact=marks.every(m=>m===2)&&goal.length===n
+  const pass=score>=.85&&goal.every((w,k)=>marks[k]||!['not','never','cannot','no'].includes(w))&&['not','never','cannot','no'].every(w=>!words.includes(w)||goal.includes(w))
+  const rank=Number(pass)*2+score+Number(exact)*.1
+  if(!best||rank>best.rank)best={goal,marks,answer,score,pass,exact,rank}
+ }
+ return best
+}
+function beginSpeech(z,text,b,cb,o,show,action,fallback,mark,denied){
+ let idle,limit,grace,answers=[],stopping=false
+ const reset=()=>{clearTimeout(idle);clearTimeout(limit);clearTimeout(grace)}
+ const job={button:b,abort(){reset();z.abort()},finish(){
+  if(rec!==job||stopping)return
+  stopping=true;reset();show('Проверяю…')
+  grace=setTimeout(complete,1200)
+  try{z.stop()}catch{complete()}
+ }}
+ function complete(){
+  if(rec!==job)return
+  quiet()
+  if(!answers.length){fallback('Не расслышал. Нажмите «Сказать» ещё раз.');return}
+  const {goal,marks,answer,pass,exact}=gradeSpeech(text,answers)
+  show(exact?'Отлично!':pass?'Засчитано. Сравните с образцом.':'Попробуйте ещё раз. Распознавание может ошибаться.')
+  const line=document.createElement('p');line.textContent='Услышал: '+answer;o.append(line)
+  if(!exact)goal.forEach((w,i)=>{
+   const item=document.createElement('span');item.className=['bad','near','good'][marks[i]]
+   item.textContent=w+' ';o.append(item)
+  })
+  o.append(document.createElement('br'))
+  action('Образец',a=>say(text,a));action('Ещё раз',()=>hear(text,b,cb))
+  cb?.(pass)
+ }
+ rec=job;z.lang='en-US';z.continuous=true;z.interimResults=true;z.maxAlternatives=5
+ mark('Готово');show('Включаю микрофон…')
+ limit=setTimeout(job.finish,18000)
+ z.onaudiostart=()=>{if(rec===job&&!stopping){show('Говорите! Пауза 2 секунды или повторное нажатие завершит попытку.');navigator.vibrate?.(45)}}
+ z.onresult=e=>{
+  if(rec!==job)return
+  const parts=Array.from(e.results,r=>Array.from(r,x=>x.transcript.trim()).filter(Boolean).slice(0,5)).filter(a=>a.length)
+  if(!parts.length)return
+  const base=parts.map(a=>a[0]);answers=[base.join(' ')]
+  parts.forEach((a,i)=>a.slice(1).forEach(t=>{if(answers.length<12){const v=base.slice();v[i]=t;answers.push(v.join(' '))}}))
+  if(!stopping){o.textContent='Слышу: '+answers[0];clearTimeout(idle);idle=setTimeout(job.finish,2000)}
+ }
+ z.onend=complete
+ z.onerror=e=>{
+  if(rec!==job)return
+  if(stopping&&answers.length){complete();return}
+  quiet()
+  fallback(({'not-allowed':denied,'service-not-allowed':denied,network:'Нет ответа от сервиса распознавания. Проверьте интернет.','no-speech':'Не слышно речи. Повторите попытку.'})[e.error]||'Не удалось распознать речь. Попробуйте ещё раз.')
+ }
+ try{z.start()}catch{quiet();fallback('Распознавание не запустилось.')}
+}
+
 let discardVoice=()=>{}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)quiet()})
 window.addEventListener('pagehide',()=>{quiet();discardVoice()})
 async function hear(text,b,cb,manual=false){
- if(rec){if(rec.finish)rec.finish();else quiet();return}
+ if(rec&&rec.button===b){if(rec.finish)rec.finish();else quiet();return}
  quiet();discardVoice()
+ if(cb)el('model').replaceChildren()
  const id=stamp,R=window.SpeechRecognition||window.webkitSpeechRecognition,o=el('heard')
  const active=()=>id===stamp&&o.isConnected&&b.isConnected
  const show=t=>{o.textContent=t;o.scrollIntoView({block:'nearest'})}
  function action(label,fn){
-  const a=document.createElement('button');a.type='button';a.className='btn soft';a.textContent=label;a.onclick=fn
+  const a=document.createElement('button');a.type='button';a.className='btn soft';a.textContent=label;a.onclick=()=>fn(a)
   a.style.margin='6px 5px 0 0';o.append(a)
  }
  const denied='Разрешите микрофон в настройках сайта и в разрешениях Chrome на телефоне. Затем нажмите «Сказать».'
  function fallback(msg){
-  show(msg);action('Записать себя',()=>hear(text,b,cb,true))
+  show(msg)
+  if(R&&!useBrowser)action('Проверить через браузер',()=>speechChoice(()=>hear(text,b,cb)))
+  action('Записать себя',()=>hear(text,b,cb,true))
   if(cb)revealPhrase()
  }
- function mark(label){b.classList.add('listening');if(!b.classList.contains('micOnly'))b.lastChild.textContent=label}
+ function mark(label){b.classList.add('listening');b.setAttribute('aria-pressed','true');if(!b.classList.contains('micOnly'))b.lastChild.textContent=label}
  async function record(){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return show('Запись недоступна. Откройте сайт напрямую в Chrome.')
   show('Разрешите микрофон. Запись останется на устройстве.')
   let stream,m,timer,parts=[]
   const release=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop())}
-  const job={abort(){if(m){m.onstop=m.onerror=null;if(m.state==='recording')m.stop()}release()}}
-  rec=job
+  const job={button:b,abort(){if(m){m.onstop=m.onerror=null;if(m.state==='recording')m.stop()}release()}}
+  rec=job;mark('Готово')
   try{
    stream=await navigator.mediaDevices.getUserMedia({audio:true})
    if(!active()||rec!==job){release();return}
@@ -106,27 +206,37 @@ async function hear(text,b,cb,manual=false){
     const url=URL.createObjectURL(new Blob(parts,{type:m.mimeType||parts[0].type}))
     show('Самопроверка. Сравните запись с образцом.')
     const player=new Audio(url)
-    action('Мой голос',()=>{quiet();player.currentTime=0;player.play().catch(()=>show('Не удалось воспроизвести запись.'))})
-    action('Образец',()=>say(text,null))
-    action('Удалить запись',()=>{discardVoice();o.replaceChildren()})
-    discardVoice=()=>{player.pause();URL.revokeObjectURL(url);discardVoice=()=>{}}
+    action('Мой голос',a=>{
+     const stop=a===playEl;quiet();if(stop)return
+     playEl=a;a.classList.add('playing');a.setAttribute('aria-pressed','true')
+     const run=stamp;player.currentTime=0;player.onended=()=>{if(run===stamp)quiet()}
+     player.play().catch(()=>{if(run===stamp){quiet();toast('Не удалось воспроизвести запись.')}})
+    })
+    action('Образец',a=>say(text,a))
+    action('Удалить запись',()=>{quiet();discardVoice();o.replaceChildren()})
+    discardVoice=()=>{player.pause();player.removeAttribute('src');o.stopVoice=null;URL.revokeObjectURL(url);discardVoice=()=>{}}
     o.stopVoice=()=>player.pause()
     if(cb)revealPhrase()
    }
    m.start()
    job.finish=()=>{if(rec===job&&m.state==='recording'){m.stop();release()}}
    timer=setTimeout(job.finish,10000)
-   mark('Стоп');show('Говорите. Идёт запись для самопроверки до 10 секунд. ')
+   mark('Готово');show('Говорите. Идёт запись для самопроверки до 10 секунд. ')
    action('Завершить запись',job.finish)
   }catch(e){release();if(active()){quiet();show(e.name==='NotAllowedError'?denied:'Микрофон недоступен. Закройте другие приложения, использующие микрофон.')}}
  }
- if(manual||!R||!('processLocally' in R.prototype))return record()
+ if(manual||!R)return record()
+ const run=z=>beginSpeech(z,text,b,cb,o,show,action,fallback,mark,denied)
+ if(useBrowser){try{return run(new R())}catch{quiet();return fallback('Микрофон не запустился.')}}
+ if(!('processLocally' in R.prototype))return fallback('Проверка на устройстве недоступна. Выберите способ тренировки.')
  const opts={langs:['en-US'],processLocally:true}
  if(R.available){
+  rec={button:b,abort(){}};mark('Готово')
   show('Проверяю поддержку английского на устройстве…')
   let status
   try{status=await R.available(opts)}catch{status='unavailable'}
   if(!active())return
+  rec=null;b.classList.remove('listening');b.setAttribute('aria-pressed','false');if(!b.classList.contains('micOnly'))b.lastChild.textContent='Сказать'
   if(status!=='available'){
    if(status==='downloadable'&&R.install){
     show('Для автоматической проверки нужен английский языковой пакет Chrome.')
@@ -135,19 +245,15 @@ async function hear(text,b,cb,manual=false){
      let ok=false;try{ok=await R.install(opts)}catch{}
      if(active())ok?show('Готово. Нажмите «Сказать».'):fallback('Не удалось установить пакет.')
     })
-    action('Записать себя',record);return
+    action('Проверить через браузер',()=>speechChoice(()=>hear(text,b,cb)));action('Записать себя',()=>hear(text,b,cb,true));return
    }
    if(status==='downloading')return fallback('Пакет загружается. Повторите попытку позже.')
-   return record()
+   return fallback("Локальная проверка недоступна.")
   }
  }
  let z
  try{z=new R();z.processLocally=true;if(z.processLocally!==true)return record()}catch{return record()}
- rec=z;z.lang='en-US';z.maxAlternatives=3;mark('Слушаю…');show('Говорите по-английски. Проверка на устройстве.')
- z.onresult=e=>{let a=Array.from(e.results[0],v=>v.transcript),pass=a.some(x=>norm(x)==norm(text)),heard=pass?a.find(x=>norm(x)==norm(text)):a[0];o.innerHTML='<p class="'+(pass?'good':'bad')+'">'+(pass?'Все слова распознаны':'Браузер услышал иначе')+'</p>';let node=document.createElement('p');node.textContent=heard;o.append(node);if(!pass){let t=norm(heard).split(' ');o.innerHTML+='<p>Образец: '+norm(text).split(' ').map((x,j)=>'<span class="'+(x==t[j]?'good':'bad')+'">'+x+'</span>').join(' ')+'</p>'}cb?.(pass)}
- z.onerror=e=>{if(rec!==z)return;quiet();if(e.error==='not-allowed')show(denied);else fallback(e.error==='no-speech'?'Не слышно речи. Нажмите «Сказать» ещё раз.':'Автоматическая проверка недоступна на этом устройстве.')}
- z.onend=()=>{if(rec!==z)return;rec=null;quiet();if(o.textContent.startsWith('Говорите'))fallback('Речь не распознана. Попробуйте ещё раз.')}
- try{z.start()}catch{quiet();fallback('Локальное распознавание не запустилось.')}
+ return run(z)
 }
 const ref=(i,j=-1)=>j<0?actual(i):D[i][2][j][0]
 function listen(i,j=-1,c=''){return ico('volume-2','say(ref('+i+','+j+'),this)','Прослушать',c)}
@@ -160,7 +266,10 @@ function soundNote(p){
  if(p.includes('æ'))tags.push('Для /æ/ откройте рот шире, чем для русского «э».')
  return tags.length?'<p class="muted tip">'+tags.join(' ')+'</p>':''
 }
+let selectedHint
 function hint(b){
+ if(!pop.hidden&&selectedHint===b){pop.hidden=true;quiet();return}
+ selectedHint=b
  let x=b.textContent.toLowerCase(),p=P[x],i=words[x];pop.innerHTML='<div class="row"><h2>'+x+'</h2>'+ico('volume-2','say(this.parentNode.firstChild.textContent,this)','Слушать','soft')+'</div><div class="phon">'+(p?p[0]+' <span class="ipa">/'+p[1]+'/</span>':'')+'</div>'+(i!=null?'<p>'+term(i)+' · '+label(i)+'</p>':(gloss[x]||''))+(p?soundNote(p[1]):'');pop.hidden=false;icons()
  let a=b.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(a.left,innerWidth-pop.offsetWidth-10))+'px';pop.style.top=(a.top>pop.offsetHeight+6?a.top-pop.offsetHeight-5:Math.min(innerHeight-pop.offsetHeight-8,a.bottom+5))+'px'
 }
@@ -187,7 +296,7 @@ function render(){discardVoice();
  if(session)exercise();else if(page==1)review();else if(page==2)shadow();else if(page==3)progress();else if(!stage)card();else if(stage==6)examIntro('l'+s.lesson);else if(stage==4)shadow();else start(lesson(),stage)
  icons();let tab=$('.tabs .on');if(tab)tab.parentNode.scrollLeft=tab.offsetLeft-tab.parentNode.offsetLeft-50
 }
-function output(html){discardVoice();el('content').innerHTML='<section class="panel">'+html+'</section>';icons()}
+function output(html){quiet();discardVoice();el('content').innerHTML='<section class="panel">'+html+'</section>';icons()}
 function loopPhrase(i,j,b){
  if(b.classList.contains('playing'))return quiet()
  say(ref(i,j),b,s.prefs.speed,s.prefs.repeats)
@@ -198,7 +307,7 @@ function card(){
  if(s.prefs.auto)say(w,$('.sound'))
 }
 function controls(i,j){let x='ref('+i+','+j+')';return '<div class="actions">'+btn('Медленно','say('+x+',this,.7)','outline','turtle')+btn('Повторять','say('+x+',this,s.prefs.speed,s.prefs.repeats)','outline','repeat-2')+btn('Сказать','hear('+x+',this)','soft','mic')+'<span id="pause" hidden>'+ico('square','quiet()','Стоп','soft')+'</span></div><div class="muted" id="heard" aria-live="polite"></div>'}
-function favorite(i,b){s.fav[i]=!s.fav[i];b.classList.toggle('favorite',s.fav[i]);save()}
+function favorite(i,b){s.fav[i]=!s.fav[i];b.setAttribute('aria-pressed',String(s.fav[i]));b.classList.toggle('favorite',s.fav[i]);save()}
 function forwardCard(){if(current()<499)jump(current()+1);else go(3)}
 function previous(){if(current()>0)jump(current()-1);else picker()}
 function advance(pass){let i=current();record(i,pass);if(i%25==24){s.pos[s.lesson]=0;save();go(0,1)}else jump(i+1)}

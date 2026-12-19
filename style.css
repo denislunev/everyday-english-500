@@ -10,3 +10,12 @@ dialog{padding:22px;width:min(94%,520px);color:inherit;max-height:90dvh}dialog::
 .listening{color:var(--red)!important;background:var(--pale)}#heard:not(:empty){margin-top:12px;padding:12px;background:var(--bg);border-radius:12px}.micOnly{margin-left:auto}.tabs{position:relative}.brand{white-space:nowrap}a{color:var(--primary)}
 .tip{margin-top:10px;border-top:1px solid var(--border);padding-top:9px}.phraseOps{display:flex;align-items:center;margin-left:auto}.phraseOps .icon{background:none;color:var(--muted)}.example .phraseOps .icon:hover{background:var(--primary)}.big{word-break:break-word}#hint{max-height:70dvh;overflow:auto}.word .sound{margin-left:2px}.panel>.row:first-child .actions{gap:1px}.list .active{font-weight:700}.notice a{color:var(--primary)}
 @media(max-width:540px){.example{gap:9px}.example .icon{height:34px;width:34px}.phraseOps{flex-direction:column}.panel>.row:first-child .icon{width:34px}.panel>.row:first-child{gap:4px}.panel>.row:first-child button{font-size:13px}.word>.big{font-size:clamp(25px,8.6vw,37px)}.word{margin-top:18px}.tabs{flex-wrap:wrap;gap:3px}.tabs button{padding:6px 7px;min-height:35px;font-size:13px}.tabs svg{width:16px}.banner h1{font-size:22px;margin-bottom:6px}.banner{padding:13px 16px}.footer{justify-content:center}.panel>.actions>.btn{padding:9px;font-size:13px;gap:5px}.btn svg{width:18px}}@media(max-width:376px){.tabs button{font-size:12px;gap:4px}.brand{font-size:17px}.panel{padding:14px}.footer .btn{font-size:13px;padding:9px 8px}}
+
+/* Keep the stop control visible throughout the gap between repetitions. */
+button.playing,button.listening{outline:2px solid currentColor;outline-offset:1px}
+button.playing svg,button.listening svg{display:none}
+button.playing:before,button.listening:before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;background:currentColor;flex:none}
+button.playing:not(.icon):before,button.listening:not(.icon):before{margin-right:5px}
+#heard:not(:empty){margin-top:12px;line-height:1.5;scroll-margin:100px;overflow-wrap:anywhere}
+#heard .near{color:#ad6400}
+.dark #heard .near{color:#ffc56f}
