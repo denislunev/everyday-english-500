@@ -1,0 +1,13 @@
+{
+ "name":"Everyday English 500",
+ "short_name":"English 500",
+ "description":"Разговорный американский английский с озвучкой, тренировкой речи и тестами.",
+ "id":"./","lang":"ru","start_url":"./","scope":"./","display":"standalone",
+ "theme_color":"#4c50dd","background_color":"#f5f7fc",
+ "categories":["education"],
+ "icons":[
+ {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+ {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+ {"src":"maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ]
+}

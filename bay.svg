@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 220">
+<defs><linearGradient id="h"><stop stop-color="#e5e9ff"/><stop offset="1" stop-color="#bbcafa"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#e5e9ff"/><stop offset=".34" stop-color="#e5e9ff" stop-opacity="0"/></linearGradient>
+<g id="tower" fill="#ec694d"><path d="M0 0h8l4 178H-3zM32 0h8l3 178H29zM4 13h32v7H4zm0 28h32v7H4zm0 32h32v7H4zm0 37h32v7H4zm0 31h32v7H4z"/><path fill="#b04447" d="M8 0l4 178H8L5 0zm32 0 3 178h-4L37 0z"/><path d="M-4 171h48v7H-4z"/></g>
+<g id="tree" fill="#283f86"><path d="M0 4h3v60H0z"/><path d="M-6 21Q-3-24 3-11Q15 30 3 34Q-8 38-6 21"/></g>
+<pattern id="lines" width="13" height="180" patternUnits="userSpaceOnUse"><path d="M0 0V180" stroke="#de6657" stroke-width="2"/></pattern></defs>
+<path fill="url(#h)" d="M0 0h630v220H0z"/><circle cx="433" cy="96" r="65" fill="#ffd197"/>
+<path fill="white" opacity=".83" d="M108 104q8-12 30-11q22-45 60-10q34-3 42 21zM334 62q9-15 28-12q19-29 43 0q28-2 32 12zM511 95q19-22 39-16q35-37 74 2l6 14z"/>
+<path stroke="#4b5684" stroke-width="2" fill="none" d="M235 61q6-2 11 5q2-8 10-9m14-17q6 0 9 5q3-7 9-7m1 31q4-1 8 4q2-5 6-5"/>
+<path fill="#93a7e6" d="M0 164Q62 111 169 141Q225 121 330 154Q390 128 466 139Q529 98 630 116V203H0"/>
+<path fill="#6c84c9" d="M80 180l55-32 26 7 53-34 34 22 38-14 60 35 51-13 26 11 58-14 60 18 89-22v52H80"/>
+<path fill="#a7c8fa" d="M0 174h630v46H0z"/><path stroke="#e4f4ff" stroke-width="3" d="M196 186h134m12 0h22m-96 16h127m11-18h83m-61 8h100m-360 24h220"/>
+<path fill="url(#lines)" d="M69 154Q216 141 294 88Q375 185 510 20Q572 113 630 106L630 138 69 166"/>
+<g fill="none" stroke="#dc5f4b" stroke-width="3"><path d="M69 154Q216 141 294 88Q375 185 510 20Q572 113 630 106M305 88Q394 183 541 20Q589 88 630 87"/></g>
+<use href="#tower" transform="translate(293 84) scale(.51)"/><use href="#tower" transform="translate(507 15) scale(.93)"/>
+<path fill="#a23d48" d="M30 164L630 132v10L30 167z"/><path fill="#fd8158" d="M30 164L630 128v6L30 166z"/>
+<path fill="#4b60ab" d="M0 220v-42q86-4 154-15t122 20l60 37M398 220q80-45 131-43l101-25v68z"/>
+<use href="#tree" x="575" y="146"/><use href="#tree" x="596" y="129"/><use href="#tree" x="618" y="151"/>
+<path fill="#283f86" d="M437 220q22-26 59-19q29-22 63-14q15-23 48-17l23-7v57"/>
+<path fill="url(#fade)" d="M0 0h630v220H0z"/></svg>
