@@ -1,7 +1,7 @@
-const scope=self.registration.scope, shell='everyday500-v7:'+scope, audio='everyday500-audio:'+scope
+const scope=self.registration.scope, shell='everyday500-v8:'+scope, audio='everyday500-audio:'+scope
 const base=['./','index.html','install.js','icon-192.png','icon-180.png','icon-512.png','maskable-512.png','style.css','app.js','icons.js','bay.svg','logo.svg','data.json','clips.json','us-data.json','us-clips.json','manifest.webmanifest']
 const urls=new Set(base.map(x=>new URL(x,scope).href))
-const sound=url=>url.startsWith(scope)&&/^(?:audio|us26)-(?:[0-9]|1[0-9]|20)\.bin$/.test(url.slice(scope.length))
+const sound=url=>url.startsWith(scope)&&/^(?:audio|us27)-(?:[0-9]|1[0-9]|20)\.bin$/.test(url.slice(scope.length))
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(shell)
  await c.addAll(base.map(path=>new Request(new URL(path,scope),{cache:'reload'})))
@@ -21,6 +21,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
    await caches.delete(key)
   }catch{ /* Retain the previous cache if storage is full. */ }
  }
+ for(const request of await a.keys())if(!sound(request.url))await a.delete(request)
  await self.clients.claim()
 })()))
 self.addEventListener('fetch',e=>{
