@@ -1,4 +1,4 @@
-const scope=self.registration.scope, shell='everyday500-v12:'+scope, audio='everyday500-audio:'+scope
+const scope=self.registration.scope, shell='everyday500-v13:'+scope, audio='everyday500-audio:'+scope
 const base=['./','index.html','install.js','icon-192.png','icon-180.png','icon-512.png','maskable-512.png','style.css','app.js','icons.js','bay.svg','logo.svg','data.json','clips.json','us-data.json','us-clips.json','manifest.webmanifest']
 const urls=new Set(base.map(x=>new URL(x,scope).href))
 const sound=url=>url.startsWith(scope)&&/^(?:audio|us27)-(?:[0-9]|[12][0-9])\.bin$/.test(url.slice(scope.length))

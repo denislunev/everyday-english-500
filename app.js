@@ -86,7 +86,12 @@ async function say(t,button,rate=s.prefs.speed,n=1,done=null){
  audio.src=URL.createObjectURL(new Blob([buf.slice(start,start+len)],{type:'audio/mpeg'}));audio.playbackRate=rate;audio.onended=finish;audio.onerror=system;await audio.play()
  }catch{system()}
 }
-function norm(t){return t.toLowerCase().replaceAll('’',"'").replace(/[^a-z' ]/g,'').replace(/\b(i'm|you're|we're|they're|he's|she's|it's|that's|there's|what's|where's|how's|when's|let's|don't|can't|won't|didn't|isn't|i'll|we'll|i'd|who's|it'll)\b/g,w=>({"don't":'do not',"can't":'cannot',"won't":'will not',"didn't":'did not',"isn't":'is not',"let's":'let us',"i'd":'i would'}[w]||w.replace("'m"," am").replace("'re"," are").replace("'s"," is").replace("'ll"," will"))).trim().replace(/ +/g,' ')}
+const glued={im:"i'm",dont:"don't",cant:"can't",wont:"won't",didnt:"didn't",isnt:"isn't",doesnt:"doesn't",wasnt:"wasn't",werent:"weren't",arent:"aren't",wouldnt:"wouldn't",couldnt:"couldn't",shouldnt:"shouldn't",havent:"haven't",hasnt:"hasn't",youre:"you're",theyre:"they're",ive:"i've",youve:"you've",weve:"we've",theyve:"they've",youd:"you'd",itd:"it'd",shouldve:"should've",wouldve:"would've",couldve:"could've",youll:"you'll",thatll:"that'll",itll:"it'll",thats:"that's",whats:"what's",theres:"there's",heres:"here's",hows:"how's",wheres:"where's",whos:"who's",lets:"let's",hes:"he's",shes:"she's"}
+function norm(t){return t.toLowerCase().replaceAll('’',"'").replace(/[^a-z' ]/g,' ').replace(/[a-z']+/g,w=>glued[w]||w)
+ .replace(/\bcan't\b/g,'cannot').replace(/\bwon't\b/g,'will not').replace(/\blet's\b/g,'let us')
+ .replace(/\b(i|you|we|they|he|she|it|that|there|what|where|how|when|who|here)'s\b/g,'$1 is')
+ .replace(/n't\b/g,' not').replace(/'re\b/g,' are').replace(/'m\b/g,' am').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would')
+ .replace(/([a-z])'s\b/g,'$1s').replace(/'/g,'').trim().replace(/ +/g,' ')}
 const consentKey='ee500.browserSpeech.v1'
 let useBrowser=false
 try{useBrowser=localStorage.getItem(consentKey)==='yes'}catch{}
