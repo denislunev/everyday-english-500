@@ -19,3 +19,5 @@ button.playing:not(.icon):before,button.listening:not(.icon):before{margin-right
 #heard:not(:empty){margin-top:12px;line-height:1.5;scroll-margin:100px;overflow-wrap:anywhere}
 #heard .near{color:#ad6400}
 .dark #heard .near{color:#ffc56f}
+
+.exText{flex:1}.reveal{display:inline-flex;align-items:center;gap:6px;color:var(--primary);font-weight:600;font-size:15px;padding:8px 12px;border-radius:10px;background:var(--bg)}.reveal svg{width:18px;height:18px}.exText>div{margin-top:8px}
