@@ -9,7 +9,7 @@ let L,D,P,M,gloss={},words={},page=0,stage=0,session=null,ti,tip,delayed,autoTim
 let s={lesson:0,pos:{},stats:{},fav:{},tests:{},best:{},practice:{},prefs:{...settingsDefault}}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 if(s.prefs.textV!==1){s.prefs.english=false;s.prefs.russian=false;s.prefs.textV=1}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{toast('Память недоступна. Сохраните копию в настройках.')}},lesson=()=>range(25).map(i=>25*s.lesson+i),current=()=>s.lesson*25+(s.pos[s.lesson]||0),actual=i=>D[i][0],label=i=>D[i][1].split(' · ').at(-1),term=i=>actual(i)+(D[i][1].includes(' · ')?' '+D[i][1].split(' · ')[0]:''),stat=i=>s.stats[i]||{level:0,due:0,score:[0,0,0,0],tries:[0,0,0,0]},due=()=>range(500).filter(i=>stat(i).due&&stat(i).due<=Date.now()),seen=i=>stat(i).level>0,count=a=>a.filter(seen).length
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{toast('Память недоступна. Сохраните копию в настройках.')}},lesson=()=>range(25).map(i=>25*s.lesson+i),current=()=>s.lesson*25+(s.pos[s.lesson]||0),part=()=>Math.floor((s.pos[s.lesson]||0)/5),partIds=()=>lesson().slice(part()*5,part()*5+5),actual=i=>D[i][0],label=i=>D[i][1].split(' · ').at(-1),term=i=>actual(i)+(D[i][1].includes(' · ')?' '+D[i][1].split(' · ')[0]:''),stat=i=>s.stats[i]||{level:0,due:0,score:[0,0,0,0],tries:[0,0,0,0]},due=()=>range(500).filter(i=>stat(i).due&&stat(i).due<=Date.now()),seen=i=>stat(i).level>0,count=a=>a.filter(seen).length
 function record(i,good,skill=-1){
  let t=stat(i); if(skill>=0){t.tries[skill]++;if(good)t.score[skill]++}
  if(!good||!t.level||t.due<=Date.now()){t.level=good?Math.min(8,t.level+1):0;t.due=Date.now()+[10,10,1440,4320,10080,20160,43200,86400,172800][t.level]*60000}
@@ -338,10 +338,10 @@ function render(){discardVoice()
  document.body.classList.toggle('dark',s.prefs.dark)
  $('nav').innerHTML=names.map((n,i)=>'<button class="'+(page==i?'on':'')+'" onclick="go('+i+')">'+icon(['book-open','refresh-cw','mic','chart-no-axes-column'][i])+n+'</button>').join('')
  $('aside').innerHTML=sidebar();$('aside .list').scrollTop=Math.max(0,s.lesson-3)*59
- let header='<div class="banner"><div class="row"><button class="eyebrow" onclick="picker()">Урок '+pad(s.lesson+1)+' из 20 '+icon('chevron-down')+'</button></div><h1>'+L[s.lesson]+'</h1><span>25 карточек · 125 примеров</span></div>'
- let tabs='<div class="tabs">'+stages.map((x,i)=>'<button class="'+(i==stage?'on':'')+'" onclick="go(0,'+i+')">'+(i==0?icon('book-open'):i==4?icon('headphones'):i==5?icon('mic'):i==6?icon('list-checks'):'')+x+'</button>').join('')+'</div>'
- main.innerHTML=(page==0?header+tabs:'')+'<div id="content"></div>'
- if(session)exercise();else if(page==1)review();else if(page==2)shadow();else if(page==3)progress();else if(!stage)card();else if(stage==6)examIntro('l'+s.lesson);else if(stage==4)shadow();else start(lesson(),stage)
+ let header='<div class="banner"><div class="row"><button class="eyebrow" onclick="picker()">Урок '+pad(s.lesson+1)+' из 20 '+icon('chevron-down')+'</button></div><h1>'+L[s.lesson]+'</h1><span>Часть '+(part()+1)+' из 5 · слова '+(part()*5+1)+'–'+(part()*5+5)+'</span></div>'
+ let parts='<div class="parts">'+range(5).map(p=>'<button class="'+(p==part()?'on':'')+'" onclick="setPart('+p+')">'+(p*5+1)+'–'+(p*5+5)+'</button>').join('')+'</div>',tabs='<div class="tabs">'+stages.map((x,i)=>'<button class="'+(i==stage?'on':'')+'" onclick="go(0,'+i+')">'+(i==0?icon('book-open'):i==4?icon('headphones'):i==5?icon('mic'):i==6?icon('list-checks'):'')+x+'</button>').join('')+'</div>'
+ main.innerHTML=(page==0?header+parts+tabs:(page==2?parts:''))+'<div id="content"></div>'
+ if(session)exercise();else if(page==1)review();else if(page==2)shadow();else if(page==3)progress();else if(!stage)card();else if(stage==6)examIntro('l'+s.lesson);else if(stage==4)shadow();else start(partIds(),stage)
  icons();let tab=$('.tabs .on');if(tab)tab.parentNode.scrollLeft=tab.offsetLeft-tab.parentNode.offsetLeft-50
 }
 function output(html){quiet();discardVoice();el('content').innerHTML='<section class="panel">'+html+'</section>';icons()}
@@ -354,14 +354,15 @@ function loopPhrase(i,j,b){
 function card(){
  let i=current(),[w,r,e]=D[i],p=P[w.toLowerCase()]||['','']
  const note=classic?'':({'lethally':'В описаниях смертельной опасности. В обычном разговоре чаще говорят deadly или dangerously.','pretty definitely':'Почти наверняка. В обычной речи часто проще сказать I’m pretty sure.','frivolous':'Чуть формальнее, чем silly. Часто о жалобах и необязательных тратах.','prevail':'Более формальное слово. Для обычного разговора запомни фразу Common sense will prevail.','inquisitive':'Часто звучит одобрительно. Nosy — неодобрительно, когда лезут в чужие дела.','bummed':'Неформальное слово для разговора со знакомыми.','my go-to':'Дефис пишется перед существительным. Например, my go-to place.','facial expression':'В разговоре также часто говорят the look on his face.','however':'В разговоре для противопоставления часто хватает but.'})[w]||''
- output('<div class="row"><button class="muted" onclick="searchWords(lesson(),L[s.lesson])">'+icon('list')+'Слово '+(i%25+1)+' из 25</button><div class="actions">'+ico('search','searchWords()','Поиск','mobile')+ico('chevron-left','previous()','Предыдущее слово')+ico('chevron-right','forwardCard()','Следующее слово')+ico('star','favorite('+i+',this)','В избранное',s.fav[i]?'favorite':'')+'</div></div><div class="word"><button class="big" onclick="hint(this)">'+w+'</button>'+listen(i,-1,'sound')+'</div><div class="phon">'+p[0]+'<span class="ipa">/'+p[1]+'/</span></div><div class="meaning">'+(term(i)!=w?term(i)+' — ':'')+label(i)+'</div>'+(note?'<p class="muted space">'+note+'</p>':'')+controls(i,-1)+'<div class="examples"><h3>Примеры в речи</h3>'+e.map(([t,r],j)=>'<div class="example">'+listen(i,j)+exText(sentence(t,i)+'<br><small>'+r+'</small>')+'<div class="phraseOps">'+ico('repeat-2','loopPhrase('+i+','+j+',this)','Повторять фразу')+ico('mic','hear(ref('+i+','+j+'),this);el(\'heard\').scrollIntoView({block:\'nearest\'})','Сказать пример','micOnly')+'</div></div>').join('')+'</div><div class="row footer">'+btn('Назад','previous()')+btn('Повторить позже','advance(false)','soft')+btn('Знаю','advance(true)','primary','check')+'</div>')
+ output('<div class="row"><button class="muted" onclick="searchWords(lesson(),L[s.lesson])">'+icon('list')+'Слово '+(i%5+1)+' из 5</button><div class="actions">'+ico('search','searchWords()','Поиск','mobile')+ico('chevron-left','previous()','Предыдущее слово')+ico('chevron-right','forwardCard()','Следующее слово')+ico('star','favorite('+i+',this)','В избранное',s.fav[i]?'favorite':'')+'</div></div><div class="word"><button class="big" onclick="hint(this)">'+w+'</button>'+listen(i,-1,'sound')+'</div><div class="phon">'+p[0]+'<span class="ipa">/'+p[1]+'/</span></div><div class="meaning">'+(term(i)!=w?term(i)+' — ':'')+label(i)+'</div>'+(note?'<p class="muted space">'+note+'</p>':'')+controls(i,-1)+'<div class="examples"><h3>Примеры в речи</h3>'+e.map(([t,r],j)=>'<div class="example">'+listen(i,j)+exText(sentence(t,i)+'<br><small>'+r+'</small>')+'<div class="phraseOps">'+ico('repeat-2','loopPhrase('+i+','+j+',this)','Повторять фразу')+ico('mic','hear(ref('+i+','+j+'),this);el(\'heard\').scrollIntoView({block:\'nearest\'})','Сказать пример','micOnly')+'</div></div>').join('')+'</div><div class="row footer">'+btn('Назад','previous()')+btn('Повторить позже','advance(false)','soft')+btn('Знаю','advance(true)','primary','check')+'</div>')
  if(s.prefs.auto)say(w,$('.sound'))
 }
 function controls(i,j){let x='ref('+i+','+j+')';return '<div class="actions">'+btn('Медленно','say('+x+',this,.7)','outline','turtle')+btn('Повторять','say('+x+',this,s.prefs.speed,s.prefs.repeats)','outline','repeat-2')+btn('Сказать','hear('+x+',this)','soft','mic')+'<span id="pause" hidden>'+ico('square','quiet()','Стоп','soft')+'</span></div><div class="muted" id="heard" aria-live="polite"></div>'}
 function favorite(i,b){s.fav[i]=!s.fav[i];b.setAttribute('aria-pressed',String(s.fav[i]));b.classList.toggle('favorite',s.fav[i]);save()}
-function forwardCard(){if(current()<499)jump(current()+1);else go(3)}
+function setPart(p){quiet();session=null;s.pos[s.lesson]=p*5;sj=0;save();go(page,page==0?stage:undefined)}
+function forwardCard(){let i=current();if(i%5==4){s.pos[s.lesson]=part()*5;save();go(0,1)}else jump(i+1)}
 function previous(){if(current()>0)jump(current()-1);else picker()}
-function advance(pass){let i=current();record(i,pass);if(i%25==24){s.pos[s.lesson]=0;save();go(0,1)}else jump(i+1)}
+function advance(pass){let i=current();record(i,pass);if(i%5==4){s.pos[s.lesson]=part()*5;save();go(0,1)}else jump(i+1)}
 let picked=[],pool=[],correct=[],hiddenPrompt=false
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 function start(ids,mode,k=''){window.scrollTo(0,0);
@@ -456,12 +457,12 @@ function complete(){
 let sj=0
 function shadow(){
  let i=current(),j=sj
- output('<div class="row"><h2>Повторяйте вслух</h2>'+ico('settings-2','settings()','Параметры')+'</div><button class="muted" onclick="picker()">'+L[s.lesson]+' · '+(i%25*5+j+1)+' из 125</button><div class="prompt">'+(s.prefs.english?sentence(ref(i,j),i):'Слушайте фразу')+' '+listen(i,j,'sound')+'</div>'+(s.prefs.russian?'<p class="space">'+D[i][2][j][1]+'</p>':'')+(s.prefs.english&&s.prefs.russian?'':exText((s.prefs.english?'':sentence(ref(i,j),i))+(s.prefs.russian?'':'<p class="muted">'+D[i][2][j][1]+'</p>'),'space'))+controls(i,j)+'<div class="actions space">'+btn('Предыдущая','step(-1)')+btn('Следующая','step(1)','primary')+'</div><div class="notice"><p>Практика без касаний</p><small>Повторов каждой фразы — '+(s.prefs.repeats||'∞')+', пауза — '+s.prefs.pause+' с</small><div>'+btn('Слушать подряд','runAudio()','soft','play')+'</div></div>'+(page==0?btn('Перейти к речи','go(0,5)','primary'):''))
+ output('<div class="row"><h2>Повторяйте вслух</h2>'+ico('settings-2','settings()','Параметры')+'</div><button class="muted" onclick="picker()">'+L[s.lesson]+' · '+(i%5*5+j+1)+' из 25</button><div class="prompt">'+(s.prefs.english?sentence(ref(i,j),i):'Слушайте фразу')+' '+listen(i,j,'sound')+'</div>'+(s.prefs.russian?'<p class="space">'+D[i][2][j][1]+'</p>':'')+(s.prefs.english&&s.prefs.russian?'':exText((s.prefs.english?'':sentence(ref(i,j),i))+(s.prefs.russian?'':'<p class="muted">'+D[i][2][j][1]+'</p>'),'space'))+controls(i,j)+'<div class="actions space">'+btn('Предыдущая','step(-1)')+btn('Следующая','step(1)','primary')+'</div><div class="notice"><p>Практика без касаний</p><small>Повторов каждой фразы — '+(s.prefs.repeats||'∞')+', пауза — '+s.prefs.pause+' с</small><div>'+btn('Слушать подряд','runAudio()','soft','play')+'</div></div>'+(page==0?btn('Перейти к речи','go(0,5)','primary'):''))
 }
-function step(d){quiet();let n=(current()%25*5+sj+d+125)%125;sj=n%5;s.pos[s.lesson]=Math.floor(n/5);save();shadow()}
-function runAudio(){let last=current()%25===24&&sj===4;say(ref(current(),sj),$('.notice .btn'),s.prefs.speed,s.prefs.repeats,()=>{if(last){quiet();toast('Все фразы прослушаны')}else{step(1);runAudio()}})}
+function step(d){quiet();let n=(current()%5*5+sj+d+25)%25;sj=n%5;s.pos[s.lesson]=part()*5+Math.floor(n/5);save();shadow()}
+function runAudio(){let last=current()%5===4&&sj===4;say(ref(current(),sj),$('.notice .btn'),s.prefs.speed,s.prefs.repeats,()=>{if(last){quiet();toast('Все фразы прослушаны')}else{step(1);runAudio()}})}
 function doPractice(){
- let a=lesson(),mode=5
+ let a=partIds(),mode=5
  start(a,mode)
 }
 function review(){
@@ -470,7 +471,7 @@ function review(){
 }
 let pairs,matched
 function matchGame(){
- pairs=shuffle(lesson()).slice(0,5);matched=[];matchLeft=null
+ pairs=shuffle(partIds()).slice(0,5);matched=[];matchLeft=null
  output('<div class="stack"><h2>Найдите пары</h2><p>Сначала английское слово, затем его перевод.</p><div class="grid">'+[pairs,shuffle(pairs)].map((a,k)=>'<div class="stack">'+a.map(i=>'<button style="width:100%" data-i="'+i+'" onclick="pair('+i+','+k+',this)">'+(k?label(i):term(i))+'</button>').join('')+'</div>').join('')+'</div></div>')
 }
 function pair(i,k,b){if(!k){$('.grid .selected')?.classList.remove('selected');matchLeft=i;b.classList.add('selected');return}if(matchLeft===null)return
